@@ -868,27 +868,13 @@
   /* ---------- AI 模型：文案 / 图片 / 视频（统一 OpenAI 兼容配置） ---------- */
 
   // 免费 / 常用预设：一键填入接口地址与模型
-  const AI_PRESETS = {
-    text: [
-      { id: "backend", name: "自建服务器（推荐）", base: "", model: "glm-4-flash", backend: true },
-      { id: "custom", name: "自定义服务器地址", base: "", model: "glm-4-flash", backend: true }
-    ],
-    image: [
-      { id: "backend", name: "自建服务器（推荐 · 免费）", mode: "backend", base: "", model: "cogview-3-flash", backend: true }
-    ],
-    video: [
-      { id: "backend", name: "自建服务器（推荐）", base: "", model: "cogvideox-flash", backend: true },
-      { id: "custom", name: "自定义服务器地址", base: "", model: "cogvideox-flash", backend: true }
-    ]
-  };
-
   function aiCfg() {
     if (!store.settings) store.settings = {};
     if (!store.settings.ai) store.settings.ai = {};
     const ai = store.settings.ai;
-    if (!ai.text) ai.text = { backend: true, base: "", key: "", model: "glm-4-flash" };
-    if (!ai.image) ai.image = { mode: "backend", base: "", key: "", model: "cogview-3-flash", size: "1024x1024" };
-    if (!ai.video) ai.video = { backend: true, base: "", key: "", model: "cogvideox-flash" };
+    if (!ai.text) ai.text = { backend: true, base: "", key: "", model: "" };
+    if (!ai.image) ai.image = { mode: "backend", base: "", key: "", model: "", size: "1024x1024" };
+    if (!ai.video) ai.video = { backend: true, base: "", key: "", model: "" };
     if (!ai.moderate) ai.moderate = { enabled: false, provider: "proxy", apiKey: "", secretId: "", secretKey: "", region: "ap-guangzhou", proxyUrl: "" };
     // AI 全部走自建后端：文案、图片、视频、云审都不再直连模型厂商
     ai.text.backend = true;
@@ -946,9 +932,10 @@
   // 后端代理模式下前端只用代理地址 + 可选访问令牌，真实模型 Key 只在服务端。
   async function aiChat(messages) {
     const c = aiCfg().text;
-    const model = c.model || "glm-4-flash";
+    const model = String(c.model || "").trim();
     const base = aiBaseOf(c);
     const auth = aiAuthOf(c);
+    if (!model) return { ok: false, error: "请先在「AI 模型接入」填写自定义模型名称" };
     if (!base) return { ok: false, error: "未配置自建后端地址（到「云同步」或「AI 模型接入」填写）" };
     if (!c.backend && !auth) return { ok: false, error: "未配置 API Key" };
     const body = { model: model, messages: messages, temperature: 0.8, stream: false };
@@ -1073,42 +1060,6 @@
 
   /* ---------- AI 模型接入设置页（我的 → AI 模型接入） ---------- */
 
-  // 预设只填表单，保存后生效
-  function aiPreset(kind, id) {
-    const p = (AI_PRESETS[kind] || []).find((x) => x.id === id);
-    if (!p) return;
-    const builtin = !!p.backend;
-    if (kind === "image") {
-      const base = document.getElementById("aiImageBase");
-      if (base) base.value = p.base;
-      const model = document.getElementById("aiImageModel");
-      if (model) model.value = p.model;
-    } else {
-      const prefix = kind === "text" ? "aiText" : "aiVideo";
-      const base = document.getElementById(prefix + "Base");
-      if (base) base.value = p.base;
-      const model = document.getElementById(prefix + "Model");
-      if (model) model.value = p.model;
-      const cb = document.getElementById(prefix + "Backend");
-      if (cb) cb.checked = builtin;
-      // 走后端代理时不需要用户自带 Key，代理令牌可留空
-      const keyInput = document.getElementById(prefix + "Key");
-      if (builtin && keyInput) keyInput.value = "";
-      // 切换后更新输入框提示
-      App.aiToggleBackend(kind);
-    }
-    toast("已选「" + p.name + "」，保存后生效");
-  }
-
-  // 切换「后端代理」时更新接口地址 / 令牌的提示
-  function aiToggleBackend(kind) {
-    const prefix = kind === "text" ? "aiText" : "aiVideo";
-    const base = document.getElementById(prefix + "Base");
-    const key = document.getElementById(prefix + "Key");
-    if (base) base.placeholder = "https://你的自建服务器地址";
-    if (key) key.placeholder = "代理访问令牌（可留空）";
-  }
-
   function aiSaveSettings() {
     const ai = aiCfg();
     const el = (id) => document.getElementById(id);
@@ -1160,6 +1111,7 @@
       save();
       const base = aiBaseOf(ai.image);
       if (!base) { toast("先填自建服务器地址"); return; }
+      if (!ai.image.model) { toast("先填写自定义图片模型名称"); return; }
       toast("正在测试自建图片后端…");
       try {
         const token = (window.Cloud && Cloud.token) ? Cloud.token() : "";
@@ -1167,7 +1119,7 @@
         if (token) headers.Authorization = "Bearer " + token;
         const res = await fetch(base + "/images/generations", {
           method: "POST", headers,
-          body: JSON.stringify({ model: ai.image.model || "cogview-3-flash", prompt: "一只橘猫趴在窗台上晒太阳", size: ai.image.size || "1024x1024" })
+          body: JSON.stringify({ model: ai.image.model, prompt: "一只橘猫趴在窗台上晒太阳", size: ai.image.size || "1024x1024" })
         });
         const d = await res.json().catch(() => ({}));
         const url = (d.data && d.data[0] && d.data[0].url) || d.url || "";
@@ -1243,31 +1195,18 @@
 
   function openImageSheet() {
     const cfg = imageCfg();
-    const presets = AI_PRESETS.image.map((p) =>
-      '<button class="chip small active" onclick="App.aiImagePreset(\'' + p.id + '\')">' + p.name + "</button>"
-    ).join("");
     openSheet(
       "<h3>AI 生成图片</h3>" +
       '<div class="field"><label>画面描述</label><textarea class="textarea" id="imgPrompt" rows="3" placeholder="例如：我的书桌，暖色台灯，真实生活感"></textarea></div>' +
-      '<div class="chips" style="margin:-4px 0 10px">' + presets + "</div>" +
-      '<details class="api-box"><summary>自建服务器设置（填一次即可）</summary>' +
+      '<details class="api-box"><summary>自定义模型设置（填一次即可）</summary>' +
         '<div class="field"><label>自建服务器地址</label><input class="input" id="imgApiBase" placeholder="留空则用「账号与云同步」的地址" value="' + escapeHtml(cfg.base) + '" /></div>' +
-        '<div class="field"><label>模型</label><input class="input" id="imgApiModel" placeholder="cogview-3-flash" value="' + escapeHtml(cfg.model || "cogview-3-flash") + '" /></div>' +
+        '<div class="field"><label>模型名称</label><input class="input" id="imgApiModel" placeholder="填写你的自定义图片模型" value="' + escapeHtml(cfg.model) + '" /></div>' +
         '<div class="field"><label>尺寸</label><input class="input" id="imgApiSize" placeholder="1024x1024" value="' + escapeHtml(cfg.size) + '" /></div>' +
       "</details>" +
-      '<div class="hint" style="margin-bottom:10px">' + icon("shield", 13) + "<span>图片全部由自建服务器生成，模型 Key 只保存在服务器上；描述会先过合规检测，命中风险词直接拦截；生成成功的图片自动存入相册。</span></div>" +
+      '<div class="hint" style="margin-bottom:10px">' + icon("shield", 13) + "<span>图片由自建服务器调用你填写的模型生成，模型 Key 只保存在服务器上；描述会先过合规检测，命中风险词直接拦截；生成成功的图片自动存入相册。</span></div>" +
       '<div class="sheet-actions"><button class="btn ghost" onclick="App.closeSheet()">取消</button>' +
       '<button class="btn primary" onclick="App.generateImage()">生成</button></div>'
     );
-  }
-
-  // 图片预设：只改表单，不重建弹层，避免丢失已输入的描述
-  function aiImagePreset(id) {
-    const p = AI_PRESETS.image.find((x) => x.id === id);
-    if (!p) return;
-    const model = document.getElementById("imgApiModel");
-    if (model && p.model) model.value = p.model;
-    toast("图片由自建服务器生成，无需填写任何模型 Key");
   }
 
   // 把生成好的图片 URL 存入素材库 / 相册 / 生成记录
@@ -1324,6 +1263,7 @@
 
     const base = aiBaseOf(cfg);
     if (!base) { toast("请先在「账号与云同步」配置自建服务器地址"); return; }
+    if (!cfg.model) { toast("请先填写自定义图片模型名称"); return; }
     toast("正在生成图片，请稍候…");
     const token = (window.Cloud && Cloud.token) ? Cloud.token() : "";
     try {
@@ -1331,7 +1271,7 @@
       if (token) headers["Authorization"] = "Bearer " + token;
       const res = await fetch(base + "/images/generations", {
         method: "POST", headers,
-        body: JSON.stringify({ model: cfg.model || "cogview-3-flash", prompt: prompt, size: cfg.size || "1024x1024" })
+        body: JSON.stringify({ model: cfg.model, prompt: prompt, size: cfg.size || "1024x1024" })
       });
       const txt = await res.text();
       let d; try { d = JSON.parse(txt); } catch (e) { d = {}; }
@@ -1693,11 +1633,12 @@
     );
   }
 
-  // AI 生成视频：智谱 CogVideoX 异步任务
+  // AI 生成视频：自建后端异步任务
   async function generateVideo() {
     const prompt = (document.getElementById("videoPrompt") || {}).value.trim();
     if (!prompt) { toast("先写画面描述"); return; }
     const cfg = aiCfg().video;
+    if (!String(cfg.model || "").trim()) { toast("请先在「AI 模型接入」填写自定义视频模型名称"); return; }
 
     const check = Core.checkText(prompt);
     if (!check.passed) {
@@ -1725,7 +1666,7 @@
       try {
         const r1 = await fetch(base + "/videos/generations", {
           method: "POST", headers,
-          body: JSON.stringify({ model: cfg.model || "cogvideox-flash", prompt: prompt })
+          body: JSON.stringify({ model: cfg.model, prompt: prompt })
         });
         const d1 = await r1.json().catch(() => null);
         if (!r1.ok || !d1 || !d1.id) { toast("生成失败：" + ((d1 && d1.error) || "HTTP " + r1.status)); return; }
@@ -2138,8 +2079,8 @@
     setTopicScope, editTopic, updateTopic, delTopic, confirmDelTopic, copyTopic,
     openSlotSheet, saveSlot, delSlot, confirmDelSlot, genSlotContent, editSlotContent, saveSlotContent,
     setMaterialTab, setMaterialCat, materialToCompose, copyMaterial, copyMaterialText,
-    openMaterialAdd, saveMaterial, openImageSheet, generateImage, aiImagePreset,
-    aiPreset, aiToggleBackend, aiSaveSettings, aiTest, generateVideo, aiPresets: () => AI_PRESETS,
+    openMaterialAdd, saveMaterial, openImageSheet, generateImage,
+    aiSaveSettings, aiTest, generateVideo,
     previewImage, previewVideo, previewHistoryMedia,
     commitSchedule, doCommitSchedule, openSlotPicker, assignTopic, clearSlot,
     saveCloudCfg, cloudAuth, cloudSignOut, cloudPushNow, cloudPullNow, toggleCloudAuto, buildPersonaNow, archiveImages, archiveVideos,

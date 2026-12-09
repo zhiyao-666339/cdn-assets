@@ -138,7 +138,7 @@
     installUpdate: (apkUrl) => call("installUpdate", [apkUrl]),
     // AI 文案：OpenAI 兼容 chat/completions
     aiChat: (base, key, model, messagesJson) => call("aiChat", [base, key, model, messagesJson]),
-    // AI 视频：智谱 CogVideoX 异步任务（创建 + 轮询）
+    // AI 视频：自建后端异步任务（创建 + 轮询）
     genVideo: (base, key, model, prompt) => call("genVideo", [base, key, model, prompt]),
     // 把网络图片/视频保存到手机相册
     saveMediaUrl: (url, name, isVideo) => call("saveMediaUrl", [url, name, !!isVideo]),

@@ -91,9 +91,9 @@
           if (!s.settings.ai || typeof s.settings.ai !== "object") s.settings.ai = {};
           const ai = s.settings.ai;
           if (!ai.text || typeof ai.text !== "object") ai.text = { base: "", key: "", model: "" };
-          if (!ai.image || typeof ai.image !== "object") ai.image = { mode: "free", base: "", key: "", model: "gpt-image-1", size: "1024x1024" };
-          if (!ai.video || typeof ai.video !== "object") ai.video = { base: "", key: "", model: "cogvideox-flash" };
-          if (!ai.image.mode) ai.image.mode = "free";
+          if (!ai.image || typeof ai.image !== "object") ai.image = { mode: "backend", backend: true, base: "", key: "", model: "", size: "1024x1024" };
+          if (!ai.video || typeof ai.video !== "object") ai.video = { backend: true, base: "", key: "", model: "" };
+          if (!ai.image.mode || ai.image.mode === "free") ai.image.mode = "backend";
           if (typeof ai.text.key !== "string") ai.text.key = "";
           if (typeof ai.text.base !== "string") ai.text.base = "";
           if (typeof ai.text.model !== "string") ai.text.model = "";

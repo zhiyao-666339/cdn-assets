@@ -506,13 +506,6 @@
       '" type="' + (type || "text") + '" placeholder="' + placeholder + '" value="' + Core.escapeHtml(value || "") + '" /></div>';
   }
 
-  function aiPresetChips(kind) {
-    const list = (window.App && App.aiPresets ? App.aiPresets()[kind] : []) || [];
-    return '<div class="chips" style="margin:-4px 0 10px">' + list.map((p) =>
-      '<button class="chip small" onclick="App.aiPreset(\'' + kind + '\',\'' + p.id + '\')">' + p.name + "</button>"
-    ).join("") + "</div>";
-  }
-
   function aiSecHead(ic, title, state) {
     return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
       '<span style="color:#7A5AF8">' + icon(ic, 16) + "</span>" +
@@ -536,7 +529,7 @@
           "<b>开启云端深度审核</b>（关闭时仅本地浅检）</label></div>" +
         aiField("aiModProxyUrl", "自建服务器地址（留空则用云同步地址）", mod.proxyUrl || "", "https://你的服务器地址") +
         '<div class="hint" style="margin:-4px 0 10px">' + icon("alert", 13) +
-          "<span>审核由自建后端 POST /moderate 完成，服务器上配置好 ZHIPU_API_KEY 即可，不需要任何前端密钥。</span></div>" +
+          "<span>审核由自建后端 POST /moderate 完成，服务器上配置好审核模型密钥即可，不需要任何前端密钥。</span></div>" +
         '<button class="btn soft block" onclick="App.aiTest(\'moderate\')">测试云端审核</button>' +
       "</div>"
     );
@@ -547,38 +540,35 @@
     const t = ai.text || {}, im = ai.image || {}, vd = ai.video || {};
     return (
       '<div class="page">' +
-        UI.head("AI 模型接入", "文案 / 图片 / 视频 · 全部走自建后端", "", true) +
+        UI.head("AI 模型接入", "文案 / 图片 / 视频 · 自定义模型", "", true) +
         '<div class="hint" style="margin-bottom:12px">' + icon("shield", 13) +
-          "<span>文案、图片、视频、云端审核全部走自建后端 pyq-server：真实模型 Key 只放在服务器上，App 和网页端都不保存密钥。服务器地址与「账号与云同步」共用同一个，登录云账号后自动带上身份令牌。</span></div>" +
+          "<span>文案、图片、视频、云端审核全部走自建后端 pyq-server：模型名称和接口地址由你自定义填写，真实模型 Key 只放在服务器上，App 和网页端都不保存密钥。</span></div>" +
 
         '<div class="card">' +
-          aiSecHead("spark", "文案生成", "自建后端") +
+          aiSecHead("spark", "文案生成", "自定义模型") +
           '<div class="muted" style="margin:0 0 8px">用于「创作」页的 AI 生成与润色；生成前会注入服务器每日学习的「人物画像摘要」，资料没写到的事实不会编造。</div>' +
-          aiPresetChips("text") +
           aiField("aiTextBase", "自建服务器地址（留空则用云同步地址）", t.base, "https://你的服务器地址") +
           aiField("aiTextKey", "代理访问令牌（一般留空）", t.key, "留空时自动使用云账号登录令牌", "password") +
-          aiField("aiTextModel", "模型", t.model || "glm-4-flash", "glm-4-flash") +
-          '<div class="muted" style="margin:0 0 8px">不需要填任何模型厂商 Key；只需服务器上配置好 ZHIPU_API_KEY。</div>' +
+          aiField("aiTextModel", "模型名称（必填）", t.model, "填写你的自定义文案模型") +
+          '<div class="muted" style="margin:0 0 8px">不需要填任何模型厂商 Key，服务器会按你填写的模型名称转发。</div>' +
           '<button class="btn soft block" onclick="App.aiTest(\'text\')">测试文案模型</button>' +
         "</div>" +
 
         '<div class="card mt12">' +
-          aiSecHead("image", "图片生成", "自建后端") +
-          '<div class="muted" style="margin:0 0 8px">使用智谱 CogView 免费模型，由自建服务器生成，无需任何前端 Key。</div>' +
-          aiPresetChips("image") +
+          aiSecHead("image", "图片生成", "自定义模型") +
+          '<div class="muted" style="margin:0 0 8px">由自建服务器调用你填写的图片模型，前端不需要任何 Key。</div>' +
           aiField("aiImageBase", "自建服务器地址（留空则用云同步地址）", im.base, "https://你的服务器地址") +
-          aiField("aiImageModel", "模型", im.model || "cogview-3-flash", "cogview-3-flash") +
+          aiField("aiImageModel", "模型名称（必填）", im.model, "填写你的自定义图片模型") +
           aiField("aiImageSize", "尺寸", im.size, "1024x1024") +
           '<button class="btn soft block" onclick="App.aiTest(\'image\')">测试图片后端</button>' +
         "</div>" +
 
         '<div class="card mt12">' +
-          aiSecHead("video", "视频生成", "自建后端") +
-          '<div class="muted" style="margin:0 0 8px">使用智谱 CogVideoX 免费模型，异步生成，约 1-3 分钟；需在 App 内使用，密钥只在服务器。</div>' +
-          aiPresetChips("video") +
+          aiSecHead("video", "视频生成", "自定义模型") +
+          '<div class="muted" style="margin:0 0 8px">由自建服务器调用你填写的视频模型，异步生成，约 1-3 分钟；密钥只在服务器。</div>' +
           aiField("aiVideoBase", "自建服务器地址（留空则用云同步地址）", vd.base, "https://你的服务器地址") +
           aiField("aiVideoKey", "代理访问令牌（一般留空）", vd.key, "留空时自动使用云账号登录令牌", "password") +
-          aiField("aiVideoModel", "模型", vd.model || "cogvideox-flash", "cogvideox-flash") +
+          aiField("aiVideoModel", "模型名称（必填）", vd.model, "填写你的自定义视频模型") +
           '<button class="btn soft block" onclick="App.aiTest(\'video\')">检查视频配置</button>' +
         "</div>" +
 
@@ -586,7 +576,7 @@
 
         '<button class="btn primary block mt12" onclick="App.aiSaveSettings()">保存 AI 模型设置</button>' +
         '<div class="hint" style="margin-top:12px">' + icon("spark", 13) +
-          "<span>所有模型都由自建服务器统一调用：文案用 glm-4-flash、图片用 cogview-3-flash、视频用 cogvideox-flash、画面审核用 glm-4v-flash。只需在服务器上配置 ZHIPU_API_KEY，前端零密钥。</span></div>" +
+          "<span>所有模型都由自建服务器转发，模型名称完全自定义；只需在服务器上配置对应模型服务的密钥，前端零密钥。模型名称留空时对应功能会提示先填写。</span></div>" +
       "</div>"
     );
   }

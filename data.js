@@ -1,8 +1,8 @@
 /* 初始数据：与飞书云盘「朋友圈 AI 助手」现有资料保持一致 */
 window.SEED = {
   // 当前构建版本号（网页版用它跟远程 version.json 比对，提示刷新）
-  APP_VERSION_CODE: 39,
-  APP_VERSION_NAME: "1.17.2",
+  APP_VERSION_CODE: 40,
+  APP_VERSION_NAME: "1.17.3",
   // 网页版版本清单地址（前端自动更新用）——与 index.html pyq-update 一致
   versionJsonUrl: "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/version.json",
   /* 个人资料默认为空：注册登录后由使用者自行填写 */
@@ -157,12 +157,12 @@ window.SEED = {
 
   // 生成设置：AI 模型（文案/图片/视频）、永久更新源、账号与云同步
   settings: {
-    // AI 全部走自建后端（pyq-server）：模型密钥只在服务器，前端不保存
+    // AI 全部走自建后端（pyq-server）：模型名称由用户自定义，密钥只在服务器
     ai: {
-      text: { backend: true, base: "", key: "", model: "glm-4-flash" },
-      // 图片同样走自建后端：服务器上调用 CogView，前端不需要任何 Key
-      image: { mode: "backend", backend: true, base: "", key: "", model: "cogview-3-flash", size: "1024x1024" },
-      video: { backend: true, base: "", key: "", model: "cogvideox-flash" },
+      text: { backend: true, base: "", key: "", model: "" },
+      // 图片：服务器按用户填写的自定义模型生成，前端不需要任何 Key
+      image: { mode: "backend", backend: true, base: "", key: "", model: "", size: "1024x1024" },
+      video: { backend: true, base: "", key: "", model: "" },
       // 云端媒体审核：默认关闭；开启后统一走自建后端 /moderate
       moderate: { enabled: false, provider: "proxy", apiKey: "", secretId: "", secretKey: "", region: "ap-guangzhou", proxyUrl: "" }
     },
