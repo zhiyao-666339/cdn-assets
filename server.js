@@ -56,6 +56,34 @@ const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || "*";
 const DATA_DIR = path.resolve(process.env.DATA_DIR || "./data");
 const USERS_DIR = path.join(DATA_DIR, "users");
 const BACKUP_DIR = path.join(DATA_DIR, "backups");
+// 自定义模型库：可配置任意 OpenAI 兼容厂商（地址 + Key + 模型 ID）
+const AI_MODELS_FILE = path.join(DATA_DIR, "ai-models.json");
+let AI_ROUTES = [];
+const VIDEO_TASKS = new Map(); // taskId -> { base, key, provider }
+
+function loadAiRoutes() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(AI_MODELS_FILE, "utf8"));
+    AI_ROUTES = Array.isArray(arr) ? arr.filter((r) => r && r.name && r.base && r.model) : [];
+    console.log("[ai] 已加载自定义模型 " + AI_ROUTES.length + " 个");
+  } catch (e) {
+    AI_ROUTES = [];
+  }
+}
+function saveAiRoutes() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(AI_MODELS_FILE, JSON.stringify(AI_ROUTES, null, 2));
+}
+function aiRouteOf(model, kind) {
+  const m = String(model || "").trim();
+  return AI_ROUTES.find((r) => r.kind === kind && (r.name === m || r.model === m)) || null;
+}
+function adminOK(req) {
+  const admin = (process.env.ADMIN_TOKEN || "").trim() || PROXY_TOKEN;
+  const given = String(req.headers["x-admin-token"] || "").trim();
+  return !!admin && given === admin;
+}
+
 const UPSTREAM = (process.env.ZHIPU_BASE || "https://open.bigmodel.cn/api/paas/v4").replace(/\/+$/, "");
 const MAX_BODY = 24 * 1024 * 1024; // 24MB，够传 base64 图片做云审 / 整包同步
 const TOKEN_DAYS = 365; // 云账号 token 有效期 1 年，配合前端自动续期实现"永久在线"
@@ -641,6 +669,33 @@ async function upstream(pathname, init, timeoutMs) {
   }
 }
 
+// 调用任意 OpenAI 兼容地址（自定义模型库）
+async function upstreamUrl(url, init, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 120000);
+  try {
+    const body = init && init.body && typeof init.body === "string"
+      ? Buffer.from(init.body, "utf8")
+      : (init ? init.body : undefined);
+    const r = await fetch(url, {
+      ...init,
+      body: body,
+      signal: ctrl.signal,
+      headers: safeHeaders({
+        "Content-Type": "application/json",
+        ...(init && init.headers ? init.headers : {})
+      })
+    });
+    return { status: r.status, text: await r.text() };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function routeBase(r) { return String(r.base || "").replace(/\/+$/, ""); }
+function routeKey(r) { return String(r.key || "").trim(); }
+
+
 /* ------------------------------------------------------------------ */
 /* 人物画像：从用户资料 + 文案样本归纳，禁止编造                        */
 /* ------------------------------------------------------------------ */
@@ -1122,6 +1177,7 @@ const server = http.createServer(async (req, res) => {
       sms: smsReady() ? SMS_PROVIDER : "dev",
       mail: mailReady() ? "on" : "dev",
       store: remoteEnabled() ? "feishu" : "local",
+      models: AI_ROUTES.length,
       restored: lastRestore,
       time: new Date().toISOString()
     });
@@ -1350,11 +1406,29 @@ const server = http.createServer(async (req, res) => {
     if (!authorized(req)) { send(res, 401, { error: "访问令牌错误" }); return; }
 
     if (pathname === "/chat/completions" && method === "POST") {
-      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key" }); return; }
       const body = await readJson(req);
-      const model = body.model || "glm-4-flash";
-      if (!CHAT_MODELS.has(model)) { send(res, 400, { error: "不支持的模型：" + model }); return; }
+      const model = String(body.model || "").trim();
       if (!Array.isArray(body.messages) || !body.messages.length) { send(res, 400, { error: "messages 不能为空" }); return; }
+      // 1) 自定义模型库优先
+      const route = aiRouteOf(model, "text") || aiRouteOf(model, "vision");
+      if (route) {
+        const payload = {
+          model: route.model,
+          messages: body.messages,
+          stream: false,
+          temperature: Number(body.temperature) || 0.8,
+          ...(body.max_tokens ? { max_tokens: Number(body.max_tokens) } : {})
+        };
+        const headers = routeKey(route) ? { Authorization: "Bearer " + routeKey(route) } : {};
+        const r = await upstreamUrl(routeBase(route) + "/chat/completions", {
+          method: "POST", headers, body: JSON.stringify(payload)
+        }, 120000);
+        send(res, r.status, null, r.text);
+        return;
+      }
+      // 2) 内置智谱
+      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key，且模型库中没有该模型" }); return; }
+      if (!CHAT_MODELS.has(model)) { send(res, 400, { error: "不支持的模型：" + model + "；请先在服务器模型库添加该模型" }); return; }
       const payload = {
         model,
         messages: body.messages,
@@ -1367,10 +1441,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 根据照片生成朋友圈文案：接收 base64 图片 + 用户画像，调智谱视觉模型
+    // 根据照片生成朋友圈文案：接收 base64 图片 + 用户画像，走视觉模型
     if (pathname === "/ai/vision" && method === "POST") {
-      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key" }); return; }
       const body = await readJson(req);
+      const vroute = aiRouteOf("vision", "vision");
+      if (!vroute && !ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key，且模型库中没有 vision 模型" }); return; }
       const image = String(body.image || "").trim();
       if (!image) { send(res, 400, { error: "image 不能为空（base64 或 dataURL）" }); return; }
       // 统一转为 dataURL 格式
@@ -1388,7 +1463,7 @@ const server = http.createServer(async (req, res) => {
         (persona ? "5. 用户画像（参考语气风格）：" + persona + "\n" : "") +
         (hint ? "6. 用户补充说明：" + hint + "\n" : "");
       const payload = {
-        model: "glm-4v-flash",
+        model: vroute ? vroute.model : "glm-4v-flash",
         messages: [
           { role: "system", content: sysText },
           { role: "user", content: [
@@ -1400,7 +1475,13 @@ const server = http.createServer(async (req, res) => {
         temperature: 0.85,
         max_tokens: 500
       };
-      const r = await upstream("/chat/completions", { method: "POST", body: JSON.stringify(payload) }, 90000);
+      const r = vroute
+        ? await upstreamUrl(routeBase(vroute) + "/chat/completions", {
+            method: "POST",
+            headers: routeKey(vroute) ? { Authorization: "Bearer " + routeKey(vroute) } : {},
+            body: JSON.stringify(payload)
+          }, 120000)
+        : await upstream("/chat/completions", { method: "POST", body: JSON.stringify(payload) }, 90000);
       // 解析返回，提取文案文本
       try {
         const data = JSON.parse(r.text);
@@ -1414,11 +1495,25 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/videos/generations" && method === "POST") {
-      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key" }); return; }
       const body = await readJson(req);
-      const model = body.model || "cogvideox-flash";
-      if (!VIDEO_MODELS.has(model)) { send(res, 400, { error: "不支持的模型：" + model }); return; }
+      const model = String(body.model || "").trim();
       if (!body.prompt) { send(res, 400, { error: "prompt 不能为空" }); return; }
+      const route = aiRouteOf(model, "video");
+      if (route) {
+        const payload = { model: route.model, prompt: String(body.prompt).slice(0, 2000) };
+        const headers = routeKey(route) ? { Authorization: "Bearer " + routeKey(route) } : {};
+        const r = await upstreamUrl(routeBase(route) + "/videos/generations", {
+          method: "POST", headers, body: JSON.stringify(payload)
+        }, 60000);
+        try {
+          const d = JSON.parse(r.text);
+          if (d && d.id) VIDEO_TASKS.set(String(d.id), { base: routeBase(route), key: routeKey(route), provider: route.name });
+        } catch (e) {}
+        send(res, r.status, null, r.text);
+        return;
+      }
+      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key，且模型库中没有该模型" }); return; }
+      if (!VIDEO_MODELS.has(model)) { send(res, 400, { error: "不支持的模型：" + model + "；请先在服务器模型库添加该模型" }); return; }
       const payload = { model, prompt: String(body.prompt).slice(0, 2000) };
       const r = await upstream("/videos/generations", { method: "POST", body: JSON.stringify(payload) }, 60000);
       send(res, r.status, null, r.text);
@@ -1427,20 +1522,75 @@ const server = http.createServer(async (req, res) => {
 
     const vm = pathname.match(/^(?:\/videos\/generations|\/async-result)\/([A-Za-z0-9_-]+)$/);
     if (vm && method === "GET") {
+      const rec = VIDEO_TASKS.get(String(vm[1]));
+      if (rec) {
+        const headers = rec.key ? { Authorization: "Bearer " + rec.key } : {};
+        const r = await upstreamUrl(rec.base + "/videos/generations/" + encodeURIComponent(vm[1]), { method: "GET", headers }, 30000);
+        send(res, r.status, null, r.text);
+        return;
+      }
       const r = await upstream("/async-result/" + encodeURIComponent(vm[1]), { method: "GET" }, 30000);
       send(res, r.status, null, r.text);
       return;
     }
 
     if (pathname === "/images/generations" && method === "POST") {
-      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key" }); return; }
       const body = await readJson(req);
-      const model = body.model || "cogview-3-flash";
-      if (!IMAGE_MODELS.has(model)) { send(res, 400, { error: "不支持的模型：" + model }); return; }
+      const model = String(body.model || "").trim();
       if (!body.prompt) { send(res, 400, { error: "prompt 不能为空" }); return; }
+      const route = aiRouteOf(model, "image");
+      if (route) {
+        const payload = { model: route.model, prompt: String(body.prompt).slice(0, 2000), size: body.size || "1024x1024" };
+        const headers = routeKey(route) ? { Authorization: "Bearer " + routeKey(route) } : {};
+        const r = await upstreamUrl(routeBase(route) + "/images/generations", {
+          method: "POST", headers, body: JSON.stringify(payload)
+        }, 180000);
+        send(res, r.status, null, r.text);
+        return;
+      }
+      if (!ZHIPU_KEY) { send(res, 503, { error: "服务器未配置模型 Key，且模型库中没有该模型" }); return; }
+      if (!IMAGE_MODELS.has(model)) { send(res, 400, { error: "不支持的模型：" + model + "；请先在服务器模型库添加该模型" }); return; }
       const payload = { model, prompt: String(body.prompt).slice(0, 1000), size: body.size || "1024x1024" };
       const r = await upstream("/images/generations", { method: "POST", body: JSON.stringify(payload) }, 90000);
       send(res, r.status, null, r.text);
+      return;
+    }
+
+    /* ---------------- 自定义模型库 ---------------- */
+    if (pathname === "/ai/models" && method === "GET") {
+      send(res, 200, {
+        ok: true,
+        models: AI_ROUTES.map((r) => ({ name: r.name, kind: r.kind, base: r.base, model: r.model, hasKey: !!r.key }))
+      });
+      return;
+    }
+
+    if (pathname === "/ai/models" && method === "POST") {
+      if (!adminOK(req)) { send(res, 403, { ok: false, error: "无权限：管理令牌不正确" }); return; }
+      const b = await readJson(req);
+      const kind = String(b.kind || "").trim();
+      const name = String(b.name || b.model || "").trim();
+      const base = String(b.base || "").trim().replace(/\/+$/, "");
+      const model = String(b.model || "").trim();
+      if (["text", "image", "video", "vision"].indexOf(kind) < 0) { send(res, 400, { ok: false, error: "类型必须是 text/image/video/vision" }); return; }
+      if (!name || !model) { send(res, 400, { ok: false, error: "名称和模型 ID 不能为空" }); return; }
+      if (!/^https?:\/\//i.test(base)) { send(res, 400, { ok: false, error: "接口地址必须以 http:// 或 https:// 开头" }); return; }
+      const old = AI_ROUTES.find((r) => r.name === name);
+      const item = { name, kind, base, model, key: String(b.key || "").trim() || (old && old.key) || "" };
+      AI_ROUTES = AI_ROUTES.filter((r) => r.name !== name);
+      AI_ROUTES.push(item);
+      saveAiRoutes();
+      send(res, 200, { ok: true, model: { name: item.name, kind: item.kind, base: item.base, model: item.model, hasKey: !!item.key } });
+      return;
+    }
+
+    if (pathname === "/ai/models" && method === "DELETE") {
+      if (!adminOK(req)) { send(res, 403, { ok: false, error: "无权限：管理令牌不正确" }); return; }
+      const name = String((u.searchParams.get("name") || "")).trim();
+      if (!name) { send(res, 400, { ok: false, error: "缺少 name" }); return; }
+      AI_ROUTES = AI_ROUTES.filter((r) => r.name !== name);
+      saveAiRoutes();
+      send(res, 200, { ok: true });
       return;
     }
 
@@ -1501,6 +1651,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function boot() {
+  loadAiRoutes();
   // Koyeb 免费实例重建后本地磁盘会清空，所以启动时先从飞书恢复账号
   if (remoteEnabled()) {
     try {

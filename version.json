@@ -1,22 +1,21 @@
 {
   "schema": 2,
-  "versionCode": 38,
-  "versionName": "1.17.5",
-  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.5.apk",
-  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.5.apk",
-  "size": 2748560,
-  "md5": "8b34104a3fc0886c2732c96be4e49c33",
+  "versionCode": 39,
+  "versionName": "1.17.6",
+  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.6.apk",
+  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.6.apk",
+  "size": 2751368,
+  "md5": "970758bf692f4a78586da8e28dfeaa22",
   "notes": [
-    "修复 AI 接入填错地址导致文案、图片、视频生成失败",
-    "服务地址固定使用云同步里的自建服务器，不再允许填写模型厂商网址",
-    "模型名称填写服务器支持的模型；不支持时会明确提示「不支持的模型」",
-    "修复测试失败时只显示 [object Object] 的问题，改为显示真实错误原因",
-    "自动清除历史误填的第三方接口地址"
+    "服务器新增自定义模型库，可配置任意 OpenAI 兼容厂商模型",
+    "AI 模型接入页可直接添加/删除模型（名称、地址、Key、模型 ID）",
+    "支持文案、看图写文案、图片、视频四类自定义模型",
+    "服务器端同步更新：新增 /ai/models 模型管理接口"
   ],
-  "webBuild": 42,
-  "webName": "1.17.5",
+  "webBuild": 43,
+  "webName": "1.17.6",
   "webNotes": [
-    "修复 AI 接入地址填错导致生成失败",
-    "模型名称需使用服务器支持的模型，错误提示改为可读文本"
+    "新增自定义模型库，可接入任意 OpenAI 兼容模型",
+    "AI 模型接入页支持添加、刷新、删除模型"
   ]
 }

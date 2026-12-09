@@ -53,6 +53,7 @@
     if (ui.page !== page) stack.push(ui.page);
     ui.page = page;
     render(true);
+    if (page === "ai") setTimeout(() => aiLoadModels(false), 0);
   }
 
   function back() {
@@ -1082,6 +1083,82 @@
 
   /* ---------- AI 模型接入设置页（我的 → AI 模型接入） ---------- */
 
+  /* ---------- 自定义模型库（服务器端配置任意 OpenAI 兼容模型） ---------- */
+  const aiModelList = () => window.__aiModels || [];
+
+  async function aiLoadModels(showToast) {
+    const base = aiServerBase();
+    if (!base) { if (showToast) toast("请先在「账号与云同步」填写自建服务器地址"); return; }
+    try {
+      const res = await fetch(base + "/ai/models", { cache: "no-store" });
+      const d = await res.json().catch(() => ({}));
+      window.__aiModels = (d && d.models) || [];
+      render();
+      if (showToast) toast("模型库已刷新：" + aiModelList().length + " 个模型");
+    } catch (e) {
+      if (showToast) toast("读取模型库失败：" + ((e && e.message) || e));
+    }
+  }
+
+  function openAiModelSheet() {
+    const ai = aiCfg();
+    const kinds = [["text", "文案"], ["vision", "看图写文案"], ["image", "图片"], ["video", "视频"]];
+    const opts = kinds.map((k) => '<option value="' + k[0] + '">' + k[1] + "</option>").join("");
+    openSheet(
+      "<h3>添加自定义模型</h3>" +
+      '<div class="muted" style="margin-bottom:10px">填任意 OpenAI 兼容厂商的接口地址、Key 和模型 ID，保存后服务器就会转发调用。</div>' +
+      '<div class="field"><label>调用名称</label><input class="input" id="mName" placeholder="例如 doubao-pro" /></div>' +
+      '<div class="field"><label>用途</label><select class="input" id="mKind">' + opts + "</select></div>" +
+      '<div class="field"><label>接口地址（到 /v1 为止）</label><input class="input" id="mBase" placeholder="https://ark.cn-beijing.volces.com/api/v3" /></div>' +
+      '<div class="field"><label>模型 ID</label><input class="input" id="mModel" placeholder="例如 doubao-seed-1-6" /></div>' +
+      '<div class="field"><label>API Key</label><input class="input" id="mKey" type="password" placeholder="厂商密钥，只保存在服务器" /></div>' +
+      '<div class="field"><label>服务器管理令牌</label><input class="input" id="mAdmin" type="password" placeholder="ADMIN_TOKEN" value="' + escapeHtml(ai.adminToken || "") + '" /></div>' +
+      '<div class="sheet-actions"><button class="btn ghost" onclick="App.closeSheet()">取消</button>' +
+      '<button class="btn primary" onclick="App.saveAiModel()">保存模型</button></div>'
+    );
+  }
+
+  async function saveAiModel() {
+    const get = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+    const body = { name: get("mName"), kind: get("mKind"), base: get("mBase"), model: get("mModel"), key: get("mKey") };
+    const admin = get("mAdmin");
+    if (!body.name || !body.base || !body.model) { toast("调用名称、接口地址、模型 ID 必填"); return; }
+    if (!admin) { toast("请填写服务器管理令牌"); return; }
+    const ai = aiCfg();
+    ai.adminToken = admin;
+    save();
+    try {
+      const res = await fetch(aiServerBase() + "/ai/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Admin-Token": admin },
+        body: JSON.stringify(body)
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) { toast("保存失败：" + errMsg(d.error, "HTTP " + res.status)); return; }
+      closeSheet();
+      await aiLoadModels();
+      toast("模型已保存：" + body.name);
+    } catch (e) {
+      toast("保存失败：" + ((e && e.message) || e));
+    }
+  }
+
+  async function deleteAiModel(name) {
+    const ai = aiCfg();
+    if (!ai.adminToken) { toast("请先在模型库卡片填写服务器管理令牌"); return; }
+    try {
+      const res = await fetch(aiServerBase() + "/ai/models?name=" + encodeURIComponent(name), {
+        method: "DELETE", headers: { "X-Admin-Token": ai.adminToken }
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) { toast("删除失败：" + errMsg(d.error, "HTTP " + res.status)); return; }
+      await aiLoadModels();
+      toast("已删除模型：" + name);
+    } catch (e) {
+      toast("删除失败：" + ((e && e.message) || e));
+    }
+  }
+
   function aiSaveSettings() {
     const ai = aiCfg();
     const el = (id) => document.getElementById(id);
@@ -1106,6 +1183,7 @@
     ai.moderate.enabled = !!(modOn && modOn.checked);
     ai.moderate.provider = "proxy";
     ai.moderate.proxyUrl = val("aiModProxyUrl");
+    ai.adminToken = val("aiAdminToken");
     save();
     render();
     toast("AI 模型设置已保存");
@@ -2102,7 +2180,7 @@
     openSlotSheet, saveSlot, delSlot, confirmDelSlot, genSlotContent, editSlotContent, saveSlotContent,
     setMaterialTab, setMaterialCat, materialToCompose, copyMaterial, copyMaterialText,
     openMaterialAdd, saveMaterial, openImageSheet, generateImage,
-    aiSaveSettings, aiTest, generateVideo,
+    aiSaveSettings, aiTest, generateVideo, openAiModelSheet, saveAiModel, deleteAiModel, aiLoadModels,
     previewImage, previewVideo, previewHistoryMedia,
     commitSchedule, doCommitSchedule, openSlotPicker, assignTopic, clearSlot,
     saveCloudCfg, cloudAuth, cloudSignOut, cloudPushNow, cloudPullNow, toggleCloudAuto, buildPersonaNow, archiveImages, archiveVideos,

@@ -544,6 +544,25 @@
         '<div class="hint" style="margin-bottom:12px">' + icon("shield", 13) +
           "<span>服务地址固定使用「账号与云同步」里的自建服务器，不需要在每张卡片重复填写，也不要填模型厂商网址。模型名称需填写服务器支持的模型；换其他厂商模型需先在服务器配置对应 Key。</span></div>" +
 
+        '<div class="card mt12">' +
+          aiSecHead("spark", "自定义模型库", ((window.__aiModels || []).length) + " 个") +
+          '<div class="muted" style="margin:0 0 8px">在服务器模型库添加任意 OpenAI 兼容模型（地址 + Key + 模型 ID），保存后在下面填写调用名称即可使用。</div>' +
+          (((window.__aiModels || []).length)
+            ? (window.__aiModels || []).map((m) =>
+                '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #F0F1F4">' +
+                  '<div style="flex:1"><b style="font-size:13px">' + Core.escapeHtml(m.name) + "</b>" +
+                  '<div class="muted" style="font-size:11px">' + Core.escapeHtml(m.kind) + " · " + Core.escapeHtml(m.model) + "</div></div>" +
+                  '<button class="chip small" onclick="App.deleteAiModel(\'' + Core.escapeHtml(m.name) + '\')">删除</button>' +
+                "</div>"
+              ).join("")
+            : '<div class="muted" style="margin:0 0 8px">暂无自定义模型，点「添加模型」配置。</div>') +
+          '<div class="field"><label>服务器管理令牌</label><input class="input" id="aiAdminToken" type="password" placeholder="ADMIN_TOKEN" value="' + Core.escapeHtml(ai.adminToken || "") + '" /></div>' +
+          '<div style="display:flex;gap:8px;margin-top:8px">' +
+            '<button class="btn soft" style="flex:1" onclick="App.aiLoadModels(true)">刷新模型列表</button>' +
+            '<button class="btn primary" style="flex:1" onclick="App.openAiModelSheet()">添加模型</button>' +
+          "</div>" +
+        "</div>" +
+
         '<div class="card">' +
           aiSecHead("spark", "文案生成", "自定义模型") +
           '<div class="muted" style="margin:0 0 8px">用于「创作」页的 AI 生成与润色；生成前会注入服务器每日学习的「人物画像摘要」，资料没写到的事实不会编造。</div>' +
