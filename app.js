@@ -882,6 +882,14 @@
     ai.image.backend = true;
     ai.video.backend = true;
     ai.moderate.provider = "proxy";
+    // 一次性清除旧版预写入的智谱模型名，改为用户自定义填写
+    if (!ai._customModelMigrated) {
+      const legacy = ["glm-4-flash", "cogview-3-flash", "cogvideox-flash", "glm-4v-flash", "gpt-image-1"];
+      ["text", "image", "video"].forEach((k) => {
+        if (ai[k] && legacy.indexOf(String(ai[k].model || "").trim()) >= 0) ai[k].model = "";
+      });
+      ai._customModelMigrated = true;
+    }
     // 旧版「内置模型」迁移为「自建后端代理」
     if (ai.text.builtin) {
       ai.text.base = ai.text.base || ai.text.proxyUrl || "";

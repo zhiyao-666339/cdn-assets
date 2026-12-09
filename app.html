@@ -2035,8 +2035,8 @@ img.hist-media { cursor: pointer; }
 /* 初始数据：与飞书云盘「朋友圈 AI 助手」现有资料保持一致 */
 window.SEED = {
   // 当前构建版本号（网页版用它跟远程 version.json 比对，提示刷新）
-  APP_VERSION_CODE: 40,
-  APP_VERSION_NAME: "1.17.3",
+  APP_VERSION_CODE: 41,
+  APP_VERSION_NAME: "1.17.4",
   // 网页版版本清单地址（前端自动更新用）——与 index.html pyq-update 一致
   versionJsonUrl: "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/version.json",
   /* 个人资料默认为空：注册登录后由使用者自行填写 */
@@ -8234,6 +8234,14 @@ window.SEED = {
     ai.image.backend = true;
     ai.video.backend = true;
     ai.moderate.provider = "proxy";
+    // 一次性清除旧版预写入的智谱模型名，改为用户自定义填写
+    if (!ai._customModelMigrated) {
+      const legacy = ["glm-4-flash", "cogview-3-flash", "cogvideox-flash", "glm-4v-flash", "gpt-image-1"];
+      ["text", "image", "video"].forEach((k) => {
+        if (ai[k] && legacy.indexOf(String(ai[k].model || "").trim()) >= 0) ai[k].model = "";
+      });
+      ai._customModelMigrated = true;
+    }
     // 旧版「内置模型」迁移为「自建后端代理」
     if (ai.text.builtin) {
       ai.text.base = ai.text.base || ai.text.proxyUrl || "";
