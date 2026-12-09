@@ -1,21 +1,22 @@
 {
   "schema": 2,
-  "versionCode": 37,
-  "versionName": "1.17.4",
-  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.4.apk",
-  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.4.apk",
-  "size": 2748204,
-  "md5": "52bf7152956b4da1e71bf5a269b5e668",
+  "versionCode": 38,
+  "versionName": "1.17.5",
+  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.5.apk",
+  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.5.apk",
+  "size": 2748560,
+  "md5": "8b34104a3fc0886c2732c96be4e49c33",
   "notes": [
-    "AI 模型接入清除智谱免费模型预置，全部改为自定义模型接入",
-    "升级时自动清除旧的智谱模型名，模型名称、接口地址由用户自行填写",
-    "文案、图片、视频仍统一走自建后端，前端不保存任何模型厂商密钥",
-    "模型名称留空时对应功能会提示先填写"
+    "修复 AI 接入填错地址导致文案、图片、视频生成失败",
+    "服务地址固定使用云同步里的自建服务器，不再允许填写模型厂商网址",
+    "模型名称填写服务器支持的模型；不支持时会明确提示「不支持的模型」",
+    "修复测试失败时只显示 [object Object] 的问题，改为显示真实错误原因",
+    "自动清除历史误填的第三方接口地址"
   ],
-  "webBuild": 41,
-  "webName": "1.17.4",
+  "webBuild": 42,
+  "webName": "1.17.5",
   "webNotes": [
-    "AI 模型接入改为纯自定义模型，移除智谱免费模型预置",
-    "升级自动清除旧版智谱模型名，需填写自己的模型名称"
+    "修复 AI 接入地址填错导致生成失败",
+    "模型名称需使用服务器支持的模型，错误提示改为可读文本"
   ]
 }

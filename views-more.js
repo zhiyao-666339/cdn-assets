@@ -542,33 +542,32 @@
       '<div class="page">' +
         UI.head("AI 模型接入", "文案 / 图片 / 视频 · 自定义模型", "", true) +
         '<div class="hint" style="margin-bottom:12px">' + icon("shield", 13) +
-          "<span>文案、图片、视频、云端审核全部走自建后端 pyq-server：模型名称和接口地址由你自定义填写，真实模型 Key 只放在服务器上，App 和网页端都不保存密钥。</span></div>" +
+          "<span>服务地址固定使用「账号与云同步」里的自建服务器，不需要在每张卡片重复填写，也不要填模型厂商网址。模型名称需填写服务器支持的模型；换其他厂商模型需先在服务器配置对应 Key。</span></div>" +
 
         '<div class="card">' +
           aiSecHead("spark", "文案生成", "自定义模型") +
           '<div class="muted" style="margin:0 0 8px">用于「创作」页的 AI 生成与润色；生成前会注入服务器每日学习的「人物画像摘要」，资料没写到的事实不会编造。</div>' +
-          aiField("aiTextBase", "自建服务器地址（留空则用云同步地址）", t.base, "https://你的服务器地址") +
           aiField("aiTextKey", "代理访问令牌（一般留空）", t.key, "留空时自动使用云账号登录令牌", "password") +
-          aiField("aiTextModel", "模型名称（必填）", t.model, "填写你的自定义文案模型") +
-          '<div class="muted" style="margin:0 0 8px">不需要填任何模型厂商 Key，服务器会按你填写的模型名称转发。</div>' +
+          aiField("aiTextModel", "模型名称（必填）", t.model, "例如 glm-4-flash") +
+          '<div class="muted" style="margin:0 0 8px">文案可用：glm-4-flash / glm-4-air / glm-4-plus</div>' +
           '<button class="btn soft block" onclick="App.aiTest(\'text\')">测试文案模型</button>' +
         "</div>" +
 
         '<div class="card mt12">' +
           aiSecHead("image", "图片生成", "自定义模型") +
           '<div class="muted" style="margin:0 0 8px">由自建服务器调用你填写的图片模型，前端不需要任何 Key。</div>' +
-          aiField("aiImageBase", "自建服务器地址（留空则用云同步地址）", im.base, "https://你的服务器地址") +
-          aiField("aiImageModel", "模型名称（必填）", im.model, "填写你的自定义图片模型") +
+          aiField("aiImageModel", "模型名称（必填）", im.model, "例如 cogview-3-flash") +
           aiField("aiImageSize", "尺寸", im.size, "1024x1024") +
+          '<div class="muted" style="margin:0 0 8px">图片可用：cogview-3-flash / cogview-3</div>' +
           '<button class="btn soft block" onclick="App.aiTest(\'image\')">测试图片后端</button>' +
         "</div>" +
 
         '<div class="card mt12">' +
           aiSecHead("video", "视频生成", "自定义模型") +
           '<div class="muted" style="margin:0 0 8px">由自建服务器调用你填写的视频模型，异步生成，约 1-3 分钟；密钥只在服务器。</div>' +
-          aiField("aiVideoBase", "自建服务器地址（留空则用云同步地址）", vd.base, "https://你的服务器地址") +
           aiField("aiVideoKey", "代理访问令牌（一般留空）", vd.key, "留空时自动使用云账号登录令牌", "password") +
-          aiField("aiVideoModel", "模型名称（必填）", vd.model, "填写你的自定义视频模型") +
+          aiField("aiVideoModel", "模型名称（必填）", vd.model, "例如 cogvideox-flash") +
+          '<div class="muted" style="margin:0 0 8px">视频可用：cogvideox-flash / cogvideox-3</div>' +
           '<button class="btn soft block" onclick="App.aiTest(\'video\')">检查视频配置</button>' +
         "</div>" +
 
@@ -576,7 +575,7 @@
 
         '<button class="btn primary block mt12" onclick="App.aiSaveSettings()">保存 AI 模型设置</button>' +
         '<div class="hint" style="margin-top:12px">' + icon("spark", 13) +
-          "<span>所有模型都由自建服务器转发，模型名称完全自定义；只需在服务器上配置对应模型服务的密钥，前端零密钥。模型名称留空时对应功能会提示先填写。</span></div>" +
+          "<span>所有模型都由自建服务器转发，服务地址无需填写；模型名称必须是服务器支持或已配置的模型，否则会返回「不支持的模型」。</span></div>" +
       "</div>"
     );
   }

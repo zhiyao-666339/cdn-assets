@@ -882,6 +882,11 @@
     ai.image.backend = true;
     ai.video.backend = true;
     ai.moderate.provider = "proxy";
+    // 服务地址固定为自建后端，清除历史误填的第三方网址
+    if (!ai._baseMigrated) {
+      ["text", "image", "video"].forEach((k) => { if (ai[k]) ai[k].base = ""; });
+      ai._baseMigrated = true;
+    }
     // 一次性清除旧版预写入的智谱模型名，改为用户自定义填写
     if (!ai._customModelMigrated) {
       const legacy = ["glm-4-flash", "cogview-3-flash", "cogvideox-flash", "glm-4v-flash", "gpt-image-1"];
@@ -909,10 +914,9 @@
   }
 
   // 后端模式且没单独填地址时，自动使用云同步里配置的服务器
-  function aiBaseOf(c) {
-    const base = String((c && c.base) || "").trim();
-    if (base) return base.replace(/\/+$/, "");
-    return c && c.backend ? aiServerBase() : "";
+  function aiBaseOf() {
+    // 固定走自建后端：忽略历史配置里误填的第三方厂商地址
+    return aiServerBase();
   }
 
   // 后端模式：优先用用户填的代理令牌，其次用已登录云账号的 token
@@ -920,6 +924,16 @@
     if (c.key) return c.key;
     if (c.backend && window.Cloud && Cloud.token) return Cloud.token();
     return "";
+  }
+
+  // 统一把后端返回的错误转成可读文本，避免对象被直接拼进提示
+  function errMsg(v, fallback) {
+    if (v === undefined || v === null || v === "") return fallback || "请求失败";
+    if (typeof v === "string") return v;
+    if (typeof v === "object") {
+      try { return v.message || v.msg || v.error || JSON.stringify(v); } catch (e) { return fallback || "请求失败"; }
+    }
+    return String(v);
   }
 
   // 图片配置（兼容旧字段）
@@ -1073,18 +1087,18 @@
     const el = (id) => document.getElementById(id);
     const val = (id) => { const x = el(id); return x ? x.value.trim() : ""; };
     ai.text.backend = true;
-    ai.text.base = val("aiTextBase");
+    ai.text.base = "";
     ai.text.key = val("aiTextKey");
     ai.text.model = val("aiTextModel");
     ai.image.mode = "backend";
     ai.image.backend = true;
-    ai.image.base = val("aiImageBase");
+    ai.image.base = "";
     ai.image.key = "";
     ai.image.model = val("aiImageModel");
     const imgSize = el("aiImageSize");
     ai.image.size = imgSize ? imgSize.value : ai.image.size;
     ai.video.backend = true;
-    ai.video.base = val("aiVideoBase");
+    ai.video.base = "";
     ai.video.key = val("aiVideoKey");
     ai.video.model = val("aiVideoModel");
     // 云端审核：统一走自建后端
@@ -1100,12 +1114,12 @@
   async function aiTest(kind) {
     const ai = aiCfg();
     if (kind === "text") {
-      ai.text.base = (document.getElementById("aiTextBase") || {}).value ? document.getElementById("aiTextBase").value.trim() : "";
+      ai.text.base = "";
       ai.text.key = (document.getElementById("aiTextKey") || {}).value ? document.getElementById("aiTextKey").value.trim() : "";
       ai.text.model = (document.getElementById("aiTextModel") || {}).value ? document.getElementById("aiTextModel").value.trim() : "";
       ai.text.backend = true;
       save();
-      if (!aiBaseOf(ai.text)) { toast("先填自建服务器地址"); return; }
+      if (!aiBaseOf(ai.text)) { toast("请先在「账号与云同步」填写自建服务器地址"); return; }
       toast("正在测试自建后端…");
       const r = await aiChat([{ role: "user", content: "只回复两个字：你好" }]);
       toast(r && r.ok ? "后端模型连接成功：" + String(r.text || "").slice(0, 20) : "后端模型失败：" + ((r && r.error) || ""));
@@ -1114,11 +1128,11 @@
     if (kind === "image") {
       ai.image.mode = "backend";
       ai.image.backend = true;
-      ai.image.base = (document.getElementById("aiImageBase") || {}).value ? document.getElementById("aiImageBase").value.trim() : "";
+      ai.image.base = "";
       ai.image.model = (document.getElementById("aiImageModel") || {}).value ? document.getElementById("aiImageModel").value.trim() : "";
       save();
       const base = aiBaseOf(ai.image);
-      if (!base) { toast("先填自建服务器地址"); return; }
+      if (!base) { toast("请先在「账号与云同步」填写自建服务器地址"); return; }
       if (!ai.image.model) { toast("先填写自定义图片模型名称"); return; }
       toast("正在测试自建图片后端…");
       try {
@@ -1131,7 +1145,7 @@
         });
         const d = await res.json().catch(() => ({}));
         const url = (d.data && d.data[0] && d.data[0].url) || d.url || "";
-        toast(url ? "图片后端连接成功" : "图片后端失败：" + (d.error || ("HTTP " + res.status)));
+        toast(url ? "图片后端连接成功" : "图片后端失败：" + errMsg(d.error, "HTTP " + res.status));
       } catch (e) {
         toast("图片后端请求失败：" + ((e && e.message) || e));
       }
@@ -1155,11 +1169,12 @@
       }
       return;
     }
-    ai.video.base = document.getElementById("aiVideoBase").value.trim();
-    ai.video.key = document.getElementById("aiVideoKey").value.trim();
-    ai.video.model = document.getElementById("aiVideoModel").value.trim();
+    ai.video.base = "";
+    ai.video.key = (document.getElementById("aiVideoKey") || {}).value ? document.getElementById("aiVideoKey").value.trim() : "";
+    ai.video.model = (document.getElementById("aiVideoModel") || {}).value ? document.getElementById("aiVideoModel").value.trim() : "";
     save();
-    if (!aiBaseOf(ai.video)) { toast("先填自建服务器地址"); return; }
+    if (!aiBaseOf(ai.video)) { toast("请先在「账号与云同步」填写自建服务器地址"); return; }
+    if (!ai.video.model) { toast("先填写视频模型名称"); return; }
     toast("视频生成较慢，请到「素材 → 新增视频」里直接生成");
   }
 
@@ -1207,11 +1222,10 @@
       "<h3>AI 生成图片</h3>" +
       '<div class="field"><label>画面描述</label><textarea class="textarea" id="imgPrompt" rows="3" placeholder="例如：我的书桌，暖色台灯，真实生活感"></textarea></div>' +
       '<details class="api-box"><summary>自定义模型设置（填一次即可）</summary>' +
-        '<div class="field"><label>自建服务器地址</label><input class="input" id="imgApiBase" placeholder="留空则用「账号与云同步」的地址" value="' + escapeHtml(cfg.base) + '" /></div>' +
-        '<div class="field"><label>模型名称</label><input class="input" id="imgApiModel" placeholder="填写你的自定义图片模型" value="' + escapeHtml(cfg.model) + '" /></div>' +
+        '<div class="field"><label>模型名称</label><input class="input" id="imgApiModel" placeholder="例如 cogview-3-flash" value="' + escapeHtml(cfg.model) + '" /></div>' +
         '<div class="field"><label>尺寸</label><input class="input" id="imgApiSize" placeholder="1024x1024" value="' + escapeHtml(cfg.size) + '" /></div>' +
       "</details>" +
-      '<div class="hint" style="margin-bottom:10px">' + icon("shield", 13) + "<span>图片由自建服务器调用你填写的模型生成，模型 Key 只保存在服务器上；描述会先过合规检测，命中风险词直接拦截；生成成功的图片自动存入相册。</span></div>" +
+      '<div class="hint" style="margin-bottom:10px">' + icon("shield", 13) + "<span>图片由自建服务器调用你填写的模型（可用 cogview-3-flash / cogview-3）生成，模型 Key 只保存在服务器上；描述会先过合规检测。</span></div>" +
       '<div class="sheet-actions"><button class="btn ghost" onclick="App.closeSheet()">取消</button>' +
       '<button class="btn primary" onclick="App.generateImage()">生成</button></div>'
     );
@@ -1249,7 +1263,7 @@
     const cfg = imageCfg();
     cfg.mode = "backend";
     cfg.backend = true;
-    cfg.base = (document.getElementById("imgApiBase") || {}).value ? document.getElementById("imgApiBase").value.trim() : "";
+    cfg.base = "";
     cfg.model = (document.getElementById("imgApiModel") || {}).value ? document.getElementById("imgApiModel").value.trim() : "";
     cfg.size = (document.getElementById("imgApiSize") || {}).value ? document.getElementById("imgApiSize").value : "1024x1024";
     save();
@@ -1677,7 +1691,7 @@
           body: JSON.stringify({ model: cfg.model, prompt: prompt })
         });
         const d1 = await r1.json().catch(() => null);
-        if (!r1.ok || !d1 || !d1.id) { toast("生成失败：" + ((d1 && d1.error) || "HTTP " + r1.status)); return; }
+        if (!r1.ok || !d1 || !d1.id) { toast("生成失败：" + errMsg(d1 && d1.error, "HTTP " + r1.status)); return; }
         const taskId = d1.id;
         // 轮询结果，最多 3 分钟
         let url = "";
