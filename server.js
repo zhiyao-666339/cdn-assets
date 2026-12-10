@@ -1509,6 +1509,10 @@ const server = http.createServer(async (req, res) => {
       if (route) {
         const vpath = routeVideoPath(route);
         const payload = { model: route.model, prompt: String(body.prompt).slice(0, 2000) };
+        // 透传分辨率/时长等参数（部分厂商如 wetok 计费需要 size）
+        if (body.size) payload.size = String(body.size); else payload.size = "1280x720";
+        if (body.seconds) payload.seconds = String(body.seconds);
+        if (body.resolution) payload.resolution = body.resolution;
         const headers = routeKey(route) ? { Authorization: "Bearer " + routeKey(route) } : {};
         const r = await upstreamUrl(routeBase(route) + vpath, {
           method: "POST", headers, body: JSON.stringify(payload)
