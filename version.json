@@ -1,22 +1,22 @@
 {
   "schema": 2,
-  "versionCode": 42,
-  "versionName": "1.17.9",
-  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.9.apk",
-  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.9.apk",
-  "size": 2926660,
-  "md5": "36ac5edd1cd6535e5ab124074b1ef02c",
+  "versionCode": 43,
+  "versionName": "1.17.10",
+  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.10.apk",
+  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.10.apk",
+  "size": 2926760,
+  "md5": "69d3b412b0b1b7ea8771511a17c2a3a5",
   "notes": [
-    "全文收录7份微信官方规则，扩充为10条检测依据；个人账号规范更新至2026-10-15，并补充隐私指引官方版本日期",
-    "服务端每天00:00检查微信官方页面及站内规则链接，自动更新规则全文、摘要和违禁词、敏感词、极限词、广告风险词等分类词库；失败时保留最后有效版本",
-    "合规检测新增错别字与明显语病校对，只修改确定错误的位置，不重写其他内容；联网校对失败时本地合规检测仍可使用",
-    "配套服务端新增 /api/rules、/api/rules/refresh、/api/text/proofread 接口，需同步部署 server.js 与 rules_live.json"
+    "修复《腾讯微信软件许可及服务协议》旧地址404，改用可验证的微信官方 readtemplate 正文入口",
+    "修复《微信公众平台运营规范》框架页无正文问题，接入新版 opshowpage 页面并解析 cgiData.content 官方全文",
+    "新增失效官方地址自动迁移，升级时保留服务器已发现的新规、规则全文、分类词库和版本状态",
+    "保留v1.17.9的7份上传全文、每日官方检查、分类词库同步及错别字与语病最小白改能力"
   ],
-  "webBuild": 46,
-  "webName": "1.17.9",
+  "webBuild": 47,
+  "webName": "1.17.10",
   "webNotes": [
-    "7份微信官方规则全文入库，10条检测依据与223条初始分类风险词同步更新",
-    "支持每日官方规则检查、新规发现、失败保留旧版和App在线同步",
-    "新增错别字与语病最小白改，只替换标记错处，不改动其他内容"
+    "修复软件协议与公众号规范两个官方更新来源",
+    "旧服务器地址自动迁移，不清空已发现的新规和全文",
+    "规则库版本更新为 v20261015-5423522f"
   ]
 }

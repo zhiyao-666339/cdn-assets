@@ -1,7 +1,7 @@
 {
  "ok": true,
- "version": "v20261015-e74b492d",
- "checkedAt": "2026-12-11 00:50",
+ "version": "v20261015-5423522f",
+ "checkedAt": "2026-12-11 01:13",
  "nextCheck": "每天 00:00 自动",
  "reason": "uploaded-docx-verified",
  "updateStatus": {
@@ -34,7 +34,7 @@
    "key": "wechat-software",
    "title": "《腾讯微信软件许可及服务协议》",
    "org": "微信官方",
-   "url": "https://weixin.qq.com/agreement",
+   "url": "https://weixin.qq.com/cgi-bin/readtemplate?lang=zh_CN&t=weixin_agreement&s=default",
    "scope": "账号与软件使用、内容行为、第三方服务、个人信息保护、违约处理",
    "action": "限制功能 / 暂停或终止服务 / 依法追究责任",
    "updatedAt": "",
@@ -212,7 +212,7 @@
    "key": "wechat-mp",
    "title": "《微信公众平台运营规范》",
    "org": "微信公众平台",
-   "url": "https://mp.weixin.qq.com/cgi-bin/readtemplate?t=page/operation_spec_frame&lang=zh_CN",
+   "url": "https://mp.weixin.qq.com/mp/opshowpage?action=newoplaw",
    "scope": "标题党、诱导分享/关注、抄袭与侵权、不实信息、营销过度、联系方式导流、医疗金融违规、低俗与违背公序良俗",
    "action": "删除文章 / 禁止群发 / 封禁功能 / 注销公众号",
    "ok": true,
@@ -242,7 +242,7 @@
    "key": "wechat-software",
    "title": "《腾讯微信软件许可及服务协议》",
    "org": "微信官方",
-   "url": "https://weixin.qq.com/agreement",
+   "url": "https://weixin.qq.com/cgi-bin/readtemplate?lang=zh_CN&t=weixin_agreement&s=default",
    "scope": "账号与软件使用、内容行为、第三方服务、个人信息保护、违约处理",
    "action": "限制功能 / 暂停或终止服务 / 依法追究责任",
    "updatedAt": "",
@@ -361,7 +361,7 @@
    "key": "wechat-mp",
    "title": "《微信公众平台运营规范》",
    "org": "微信公众平台",
-   "url": "https://mp.weixin.qq.com/cgi-bin/readtemplate?t=page/operation_spec_frame&lang=zh_CN",
+   "url": "https://mp.weixin.qq.com/mp/opshowpage?action=newoplaw",
    "scope": "标题党、诱导分享/关注、抄袭与侵权、不实信息、营销过度、联系方式导流、医疗金融违规、低俗与违背公序良俗",
    "action": "删除文章 / 禁止群发 / 封禁功能 / 注销公众号",
    "updatedAt": "",
@@ -389,7 +389,7 @@
    "order": 2,
    "title": "《腾讯微信软件许可及服务协议》",
    "org": "微信官方",
-   "url": "https://weixin.qq.com/agreement",
+   "url": "https://weixin.qq.com/cgi-bin/readtemplate?lang=zh_CN&t=weixin_agreement&s=default",
    "sourceType": "uploaded-docx",
    "sourceFile": "02-腾讯微信软件许可及服务协议.docx",
    "updatedAt": "",
@@ -1669,7 +1669,7 @@
    "抄袭侵权": 3,
    "低俗": 3
   },
-  "updatedAt": "2026-12-11 00:50",
+  "updatedAt": "2026-12-11 01:13",
   "source": "微信官方规则、广告法及已验证违规示例"
  }
 }

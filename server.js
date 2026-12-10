@@ -1126,6 +1126,23 @@ async function deleteAccountData(id) {
 
 /* ---------------- 微信官方规则库：全文、每日更新与分类词库 ---------------- */
 
+const RULE_URL_MIGRATIONS = {
+  "https://weixin.qq.com/agreement": "https://weixin.qq.com/cgi-bin/readtemplate?lang=zh_CN&t=weixin_agreement&s=default",
+  "https://mp.weixin.qq.com/cgi-bin/readtemplate?t=page/operation_spec_frame&lang=zh_CN": "https://mp.weixin.qq.com/mp/opshowpage?action=newoplaw",
+  "https://mp.weixin.qq.com/cgi-bin/readtemplate?t=page/operation_spec&lang=zh_CN": "https://mp.weixin.qq.com/mp/opshowpage?action=newoplaw"
+};
+
+function migrateRuleUrls(doc) {
+  let changed = false;
+  ["rules", "sources", "documents"].forEach((field) => {
+    (doc[field] || []).forEach((item) => {
+      const next = item && RULE_URL_MIGRATIONS[item.url];
+      if (next) { item.url = next; changed = true; }
+    });
+  });
+  return changed;
+}
+
 function readRulesFile(file) {
   try {
     const doc = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -1143,7 +1160,12 @@ function ensureRulesStore() {
   if (!builtin) throw new Error("内置规则库缺失或格式错误：" + BUILTIN_RULES_FILE);
   const savedDocs = saved && Array.isArray(saved.documents) ? saved.documents.length : 0;
   const builtinDocs = Array.isArray(builtin.documents) ? builtin.documents.length : 0;
-  if (!saved || savedDocs < builtinDocs) atomicWrite(RULES_FILE, JSON.stringify(builtin, null, 1) + "\n");
+  if (!saved || savedDocs < builtinDocs) {
+    atomicWrite(RULES_FILE, JSON.stringify(builtin, null, 1) + "\n");
+  } else if (migrateRuleUrls(saved)) {
+    // 只迁移失效官方地址，保留服务器已发现的新规、全文、词库与版本状态。
+    atomicWrite(RULES_FILE, JSON.stringify(saved, null, 1) + "\n");
+  }
 }
 
 function officialUrl(value) {
@@ -1159,19 +1181,38 @@ function officialUrl(value) {
 }
 
 function decodeHtml(s) {
-  const named = { "&nbsp;": " ", "&amp;": "&", "&quot;": '"', "&#39;": "'", "&apos;": "'", "&lt;": "<", "&gt;": ">", "&ldquo;": "“", "&rdquo;": "”", "&hellip;": "…" };
-  return String(s || "").replace(/&(nbsp|amp|quot|apos|lt|gt|ldquo|rdquo|hellip);/g, (x) => named[x] || x)
+  const named = { "&nbsp;": " ", "&amp;": "&", "&quot;": '"', "&#39;": "'", "&apos;": "'", "&lt;": "<", "&gt;": ">", "&ldquo;": "“", "&rdquo;": "”", "&hellip;": "…", "&copy;": "©" };
+  return String(s || "").replace(/&(nbsp|amp|quot|apos|lt|gt|ldquo|rdquo|hellip|copy);/g, (x) => named[x] || x)
     .replace(/&#39;/g, "'")
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
 
+function embeddedRuleText(html) {
+  const match = String(html || "").match(/\bcgiData\s*=\s*(\{[\s\S]*?\})\s*;/);
+  if (!match) return "";
+  try {
+    const data = JSON.parse(match[1]);
+    if (!data || typeof data.content !== "string" || data.content.length < 400) return "";
+    return decodeHtml(data.content)
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1（$2）")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/^\s*#{1,6}\s*/gm, "")
+      .replace(/^\s*[*-]\s+/gm, "")
+      .trim();
+  } catch (e) { return ""; }
+}
+
 function plainRuleText(html) {
+  const embedded = embeddedRuleText(html);
   let text = String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ");
   text = text.replace(/<(?:br|\/p|\/div|\/li|\/h[1-6]|\/tr)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ");
-  return decodeHtml(text).split(/\r?\n/).map((s) => s.replace(/[\t\x0b\f\r ]+/g, " ").trim())
+  const visible = decodeHtml(text);
+  return (embedded ? embedded + "\n" : "") + visible.split(/\r?\n/).map((s) => s.replace(/[\t\x0b\f\r ]+/g, " ").trim())
     .filter(Boolean).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 

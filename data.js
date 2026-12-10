@@ -1,8 +1,8 @@
 /* 初始数据：与飞书云盘「朋友圈 AI 助手」现有资料保持一致 */
 window.SEED = {
   // 当前构建版本号（网页版用它跟远程 version.json 比对，提示刷新）
-  APP_VERSION_CODE: 46,
-  APP_VERSION_NAME: "1.17.9",
+  APP_VERSION_CODE: 47,
+  APP_VERSION_NAME: "1.17.10",
   // 网页版版本清单地址（前端自动更新用）——与 index.html pyq-update 一致
   versionJsonUrl: "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/version.json",
   /* 个人资料默认为空：注册登录后由使用者自行填写 */
@@ -196,7 +196,7 @@ window.SEED = {
   // 检测依据：7 份微信官方全文规则 + 小店、广告法、公众号规则
   rules: [
     { key: "wechat-personal", title: "《微信个人账号使用规范》", org: "微信官方", url: "https://weixin.qq.com/agreement/personal_account", scope: "违法违禁、不实信息、色情赌博、侵权隐私、欺诈信息、虚假夸大功效、多级分销高额返利", action: "折叠内容 / 仅自己可见 / 删除内容 / 限制朋友圈功能 / 封号", updatedAt: "2026-10-15", effectiveAt: "2026-10-15" },
-    { key: "wechat-software", title: "《腾讯微信软件许可及服务协议》", org: "微信官方", url: "https://weixin.qq.com/agreement", scope: "账号与软件使用、内容行为、第三方服务、个人信息保护、违约处理", action: "限制功能 / 暂停或终止服务 / 依法追究责任" },
+    { key: "wechat-software", title: "《腾讯微信软件许可及服务协议》", org: "微信官方", url: "https://weixin.qq.com/cgi-bin/readtemplate?lang=zh_CN&t=weixin_agreement&s=default", scope: "账号与软件使用、内容行为、第三方服务、个人信息保护、违约处理", action: "限制功能 / 暂停或终止服务 / 依法追究责任" },
     { key: "wechat-links", title: "《微信外部链接内容管理规范》", org: "微信官方", url: "https://weixin.qq.com/agreement/weixin_external_links_content_management_specification", scope: "诱导分享、诱导关注、利益诱导、诱导下载跳转、欺诈红包、违规拼团、谣言、过度营销与垃圾信息、标题党、低俗内容", action: "限制展示形式 / 折叠 / 拦截链接 / 封禁账号", updatedAt: "2025-10-23", effectiveAt: "2025-10-23" },
     { key: "wechat-privacy", title: "《微信隐私保护指引》", org: "微信官方", url: "https://weixin.qq.com/cgi-bin/readtemplate?lang=zh_CN&t=weixin_agreement&s=privacy", scope: "个人信息收集使用、敏感个人信息、共享转让、查阅更正、删除与账号注销", action: "依法处理个人信息 / 提供删除、注销与投诉渠道", updatedAt: "2026-08-17", effectiveAt: "2026-08-17" },
     { key: "wechat-pay", title: "《微信支付用户服务协议》", org: "财付通支付科技有限公司", url: "https://posts.tenpay.com/posts/cbddf0af6088c4080432b952163ea238.html", scope: "支付服务、账户与交易安全、违法违规交易、个人信息保护、违约处理", action: "限制或中止支付服务 / 依法追究违约责任", updatedAt: "2026-10-14", effectiveAt: "2026-11-13" },
@@ -204,7 +204,7 @@ window.SEED = {
     { key: "wechat-counter-notice", title: "《微信个人用户侵权投诉反通知指引》", org: "微信安全中心", url: "https://weixin110.qq.com/security/readtemplate?t=person_report/personal_infringement_turn", scope: "知识产权侵权反通知、主体材料、权属证明、不侵权证明、材料真实性责任", action: "五个工作日内提交书面反通知 / 对材料真实性负责" },
     { key: "wechat-shop", title: "微信小店成长中心：违规使用广告禁用词公告", org: "微信小店规则中心", url: "https://store.weixin.qq.com/chengzhang/webdoc/wiki/693/c1196145375fc705/growth_center_rule_for_finder", scope: "极限词等绝对化表述、滥用权威背书、虚假承诺与高风险诱导、迷信宣传、虚假限时文案", action: "下架商品 / 封禁商品 / 禁止上新 / 冻结资金", updatedAt: "2025-06-12", effectiveAt: "2025-06-19" },
     { key: "ad-law", title: "《中华人民共和国广告法》", org: "全国人大 / 市场监管总局", url: "https://www.gov.cn/guoqing/2021-10/29/content_5647620.htm", scope: "第九条：不得使用“国家级”“最高级”“最佳”等绝对化用语；不得虚假宣传、欺骗误导消费者", action: "责令停止发布 / 罚款 / 吊销营业执照" },
-    { key: "wechat-mp", title: "《微信公众平台运营规范》", org: "微信公众平台", url: "https://mp.weixin.qq.com/cgi-bin/readtemplate?t=page/operation_spec_frame&lang=zh_CN", scope: "标题党、诱导分享/关注、抄袭与侵权、不实信息、营销过度、联系方式导流、医疗金融违规、低俗与违背公序良俗", action: "删除文章 / 禁止群发 / 封禁功能 / 注销公众号" }
+    { key: "wechat-mp", title: "《微信公众平台运营规范》", org: "微信公众平台", url: "https://mp.weixin.qq.com/mp/opshowpage?action=newoplaw", scope: "标题党、诱导分享/关注、抄袭与侵权、不实信息、营销过度、联系方式导流、医疗金融违规、低俗与违背公序良俗", action: "删除文章 / 禁止群发 / 封禁功能 / 注销公众号" }
   ],
 
   words: [
