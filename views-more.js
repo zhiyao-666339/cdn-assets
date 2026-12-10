@@ -654,6 +654,13 @@
         "</div>" +
         '<div class="section-title"><h2>功能与设置</h2></div>' +
         '<div class="menu-card">' + menu + "</div>" +
+        (me ? '<div class="menu-card" style="margin-top:12px;border:1px solid #FFE1E0">' +
+          '<div class="menu-item" style="color:#FA5151" onclick="App.openDeleteAccount()">' +
+            '<div class="menu-icon" style="background:#FFF1F0;color:#FA5151">' + icon("trash", 16) + '</div>' +
+            '<b style="color:#FA5151">注销账号</b><span style="color:#FA5151">清除全部个人资料，不可恢复</span>' +
+            icon("right", 16) +
+          '</div>' +
+        '</div>' : "") +
         '<div class="hint" style="margin-top:16px;justify-content:center">' + icon("shield", 13) +
           "<span>朋友圈 AI 助手 v1.2 · 手机号登录 · 会员制</span>" +
         "</div>" +

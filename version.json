@@ -1,21 +1,20 @@
 {
   "schema": 2,
-  "versionCode": 40,
-  "versionName": "1.17.7",
-  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.7.apk",
-  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.7.apk",
-  "size": 2751508,
-  "md5": "c7b7f4c5ea2d6e64477c49635255285e",
+  "versionCode": 41,
+  "versionName": "1.17.8",
+  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.8.apk",
+  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.8.apk",
+  "size": 2753436,
+  "md5": "9985b739c7fb8e6944d07a877877b05f",
   "notes": [
-    "自定义模型库新增「端点路径」字段，视频模型可填 /videos 等非标准路径",
-    "修复自定义模型保存失败：服务器放开 X-Admin-Token 与 DELETE 的跨域预检",
-    "服务器视频生成透传 size 参数，解决 wetok 计费报错",
-    "服务器归一化视频查询返回格式，旧版前端也能正确解析视频结果"
+    "「我的」页新增「注销账号」入口，确认后永久清除个人资料、文案草稿、生成记录、图片视频素材、日记、AI 学习画像及云端备份，操作不可恢复",
+    "服务端新增 /auth/delete 接口，注销时精确清除该账号的全部数据（本地主文件 + 本地与飞书云盘历史备份），不影响其他用户",
+    "注销后客户端自动清空本地存储并返回登录页，旧登录令牌随即失效"
   ],
-  "webBuild": 44,
-  "webName": "1.17.7",
+  "webBuild": 45,
+  "webName": "1.17.8",
   "webNotes": [
-    "自定义模型库新增「端点路径」字段，支持 wetok 等非标准视频端点",
-    "修复保存模型的跨域问题，视频生成结果兼容旧版前端解析"
+    "「我的」页新增账号注销功能，清除全部个人资料且不可恢复",
+    "配套服务端 /auth/delete 接口已上线，注销即清除服务端与云端备份数据"
   ]
 }

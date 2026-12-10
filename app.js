@@ -2269,6 +2269,46 @@
         Auth.show();
         render();
       } else toast((r && r.error) || "退出失败");
+    },
+    openDeleteAccount: () => {
+      if (!Auth) return;
+      openSheet(
+        '<h3 style="color:#FA5151">注销账号</h3>' +
+        '<div class="muted" style="margin:8px 0 10px;color:#86909C">注销后将<b style="color:#FA5151">永久清除</b>以下全部个人资料，且<b style="color:#FA5151">不可恢复</b>：</div>' +
+        '<ul style="margin:0 0 12px 18px;padding:0;color:#4E5969;font-size:13px;line-height:1.9">' +
+          '<li>个人资料与 AI 背景档案</li>' +
+          '<li>文案草稿与生成记录</li>' +
+          '<li>图片 / 视频素材</li>' +
+          '<li>日记与 AI 学习画像</li>' +
+          '<li>云端同步与备份数据</li>' +
+          '<li>本机本地存储的全部数据</li>' +
+        '</ul>' +
+        '<div class="field" style="margin-top:6px"><label>请输入「注销」二字以确认</label>' +
+        '<input class="input" id="delConfirm" type="text" placeholder="注销" oninput="App.toggleDelConfirm()" /></div>' +
+        '<div class="sheet-actions"><button class="btn primary ghost" onclick="App.closeSheet()">取消</button>' +
+        '<button class="btn primary" id="delConfirmBtn" style="background:#FA5151;border-color:#FA5151" disabled onclick="App.confirmDeleteAccount()">确认注销并清除</button></div>'
+      );
+    },
+    toggleDelConfirm: () => {
+      const v = ((document.getElementById("delConfirm") || {}).value || "").trim();
+      const btn = document.getElementById("delConfirmBtn");
+      if (btn) btn.disabled = (v !== "注销");
+    },
+    confirmDeleteAccount: async () => {
+      const v = ((document.getElementById("delConfirm") || {}).value || "").trim();
+      if (v !== "注销") { toast("请输入「注销」二字确认"); return; }
+      try {
+        await Cloud.deleteAccount();
+      } catch (e) {
+        toast((e && e.message) || "注销失败，请稍后重试");
+        return;
+      }
+      // 服务器已清除全部资料；此处严禁调用 Cloud.signOut()，
+      // 否则会触发最后一次同步推送，把已删除的账号重新写回服务器。
+      try { localStorage.clear(); } catch (e) {}
+      try { sessionStorage.clear(); } catch (e) {}
+      sessionStorage.setItem("pyq_deleted", "1");
+      location.reload();
     }
   };
 
@@ -2991,6 +3031,11 @@
       });
       // 让 native-back 在登录 / 会员遮罩期间拦截返回
       if (Auth.bindBack) Auth.bindBack(App);
+    }
+    // 注销账号后重载到此：提示用户全部资料已清除
+    if (sessionStorage.getItem("pyq_deleted")) {
+      sessionStorage.removeItem("pyq_deleted");
+      setTimeout(() => toast("账号已注销，所有资料已清除"), 800);
     }
   }
 

@@ -1088,6 +1088,36 @@ async function cleanupRemote() {
   if (removed) console.log("[pyq-server] 已清理旧存档 " + removed + " 份");
 }
 
+// 注销账号：清除该用户全部数据 —— 本地主文件、本地备份快照、远程飞书云盘历史备份
+async function deleteAccountData(id) {
+  const tag = safeTag(id);
+  // 1) 本地主数据文件（账号、密码、同步资料 payload、人物画像）
+  try { fs.unlinkSync(userFile(id)); } catch (e) {}
+  // 2) 本地备份目录中该账号的历史快照
+  try {
+    fs.readdirSync(BACKUP_DIR).forEach((n) => {
+      const p = parseRemoteName(n);
+      if (p && p.tag === tag) { try { fs.unlinkSync(path.join(BACKUP_DIR, n)); } catch (e) {} }
+    });
+  } catch (e) {}
+  // 3) 远程飞书云盘中该账号的全部历史备份
+  if (remoteEnabled()) {
+    try {
+      const files = await feishuListFiles();
+      for (const f of files) {
+        const p = parseRemoteName(f.name);
+        if (!p || p.tag !== tag) continue;
+        const t = f.token || f.file_token;
+        if (!t) continue;
+        try { await feishuDelete(t); } catch (e) {}
+      }
+    } catch (e) {
+      console.log("[pyq-server] 注销清理远程备份失败：" + ((e && e.message) || e));
+    }
+  }
+  console.log("[pyq-server] 账号已注销，数据已清除：" + id);
+}
+
 function cstDate(ms) {
   return new Date((ms || Date.now()) + TZ_OFFSET).toISOString().slice(0, 10);
 }
@@ -1263,6 +1293,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/auth/logout" && method === "POST") {
+      send(res, 200, { ok: true });
+      return;
+    }
+
+    // 注销账号：删除该用户全部服务端数据（账号、密码、同步资料、人物画像、远程备份），不可恢复
+    if (pathname === "/auth/delete" && method === "POST") {
+      const record = requireUser(req);
+      if (!record) { send(res, 401, { ok: false, error: "登录已过期，请重新登录" }); return; }
+      await deleteAccountData(record.user.id);
       send(res, 200, { ok: true });
       return;
     }

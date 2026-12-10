@@ -296,6 +296,12 @@
     return { ok: true };
   }
 
+  // 注销账号：清除服务器端该用户全部资料（用户文件 + 云端备份）
+  async function deleteAccount() {
+    if (cfg().mode !== "pyq") throw new Error("仅自建服务器模式支持注销账号");
+    return pyq("/auth/delete", { method: "POST" });
+  }
+
   /* ---------- 数据快照 ---------- */
   function snapshot() {
     const s = Core.store;
@@ -543,7 +549,7 @@
 
   window.Cloud = {
     configured, hasSession, user, token, serverBase, mode,
-    signUp, signIn, signOut,
+    signUp, signIn, signOut, deleteAccount,
     push, pull: (apply) => pull(apply), reconcile, markDirty, init,
     getPersona, buildPersona,
     state: () => state, onChange, toEmail,
