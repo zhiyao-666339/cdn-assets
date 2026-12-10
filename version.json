@@ -1,21 +1,21 @@
 {
   "schema": 2,
-  "versionCode": 39,
-  "versionName": "1.17.6",
-  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.6.apk",
-  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.6.apk",
-  "size": 2751368,
-  "md5": "970758bf692f4a78586da8e28dfeaa22",
+  "versionCode": 40,
+  "versionName": "1.17.7",
+  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.7.apk",
+  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.7.apk",
+  "size": 2751508,
+  "md5": "c7b7f4c5ea2d6e64477c49635255285e",
   "notes": [
-    "服务器新增自定义模型库，可配置任意 OpenAI 兼容厂商模型",
-    "AI 模型接入页可直接添加/删除模型（名称、地址、Key、模型 ID）",
-    "支持文案、看图写文案、图片、视频四类自定义模型",
-    "服务器端同步更新：新增 /ai/models 模型管理接口"
+    "自定义模型库新增「端点路径」字段，视频模型可填 /videos 等非标准路径",
+    "修复自定义模型保存失败：服务器放开 X-Admin-Token 与 DELETE 的跨域预检",
+    "服务器视频生成透传 size 参数，解决 wetok 计费报错",
+    "服务器归一化视频查询返回格式，旧版前端也能正确解析视频结果"
   ],
-  "webBuild": 43,
-  "webName": "1.17.6",
+  "webBuild": 44,
+  "webName": "1.17.7",
   "webNotes": [
-    "新增自定义模型库，可接入任意 OpenAI 兼容模型",
-    "AI 模型接入页支持添加、刷新、删除模型"
+    "自定义模型库新增「端点路径」字段，支持 wetok 等非标准视频端点",
+    "修复保存模型的跨域问题，视频生成结果兼容旧版前端解析"
   ]
 }

@@ -1110,6 +1110,7 @@
       '<div class="field"><label>调用名称</label><input class="input" id="mName" placeholder="例如 doubao-pro" /></div>' +
       '<div class="field"><label>用途</label><select class="input" id="mKind">' + opts + "</select></div>" +
       '<div class="field"><label>接口地址（到 /v1 为止）</label><input class="input" id="mBase" placeholder="https://ark.cn-beijing.volces.com/api/v3" /></div>' +
+      '<div class="field"><label>端点路径（可选，视频模型常需改）</label><input class="input" id="mPath" placeholder="默认 /videos/generations；wetok 视频填 /videos" /></div>' +
       '<div class="field"><label>模型 ID</label><input class="input" id="mModel" placeholder="例如 doubao-seed-1-6" /></div>' +
       '<div class="field"><label>API Key</label><input class="input" id="mKey" type="password" placeholder="厂商密钥，只保存在服务器" /></div>' +
       '<div class="field"><label>服务器管理令牌</label><input class="input" id="mAdmin" type="password" placeholder="ADMIN_TOKEN" value="' + escapeHtml(ai.adminToken || "") + '" /></div>' +
@@ -1120,7 +1121,7 @@
 
   async function saveAiModel() {
     const get = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
-    const body = { name: get("mName"), kind: get("mKind"), base: get("mBase"), model: get("mModel"), key: get("mKey") };
+    const body = { name: get("mName"), kind: get("mKind"), base: get("mBase"), path: get("mPath"), model: get("mModel"), key: get("mKey") };
     const admin = get("mAdmin");
     if (!body.name || !body.base || !body.model) { toast("调用名称、接口地址、模型 ID 必填"); return; }
     if (!admin) { toast("请填写服务器管理令牌"); return; }
