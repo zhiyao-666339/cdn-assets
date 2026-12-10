@@ -694,6 +694,13 @@ async function upstreamUrl(url, init, timeoutMs) {
 
 function routeBase(r) { return String(r.base || "").replace(/\/+$/, ""); }
 function routeKey(r) { return String(r.key || "").trim(); }
+// 视频端点路径：默认 OpenAI 格式 /videos/generations，wetok 等平台填 /videos
+function routeVideoPath(r) {
+  let p = String((r && r.path) || "").trim();
+  if (!p) p = "/videos/generations";
+  if (p.charAt(0) !== "/") p = "/" + p;
+  return p.replace(/\/+$/, "");
+}
 
 
 /* ------------------------------------------------------------------ */
@@ -1500,14 +1507,15 @@ const server = http.createServer(async (req, res) => {
       if (!body.prompt) { send(res, 400, { error: "prompt 不能为空" }); return; }
       const route = aiRouteOf(model, "video");
       if (route) {
+        const vpath = routeVideoPath(route);
         const payload = { model: route.model, prompt: String(body.prompt).slice(0, 2000) };
         const headers = routeKey(route) ? { Authorization: "Bearer " + routeKey(route) } : {};
-        const r = await upstreamUrl(routeBase(route) + "/videos/generations", {
+        const r = await upstreamUrl(routeBase(route) + vpath, {
           method: "POST", headers, body: JSON.stringify(payload)
         }, 60000);
         try {
           const d = JSON.parse(r.text);
-          if (d && d.id) VIDEO_TASKS.set(String(d.id), { base: routeBase(route), key: routeKey(route), provider: route.name });
+          if (d && d.id) VIDEO_TASKS.set(String(d.id), { base: routeBase(route), key: routeKey(route), provider: route.name, path: vpath });
         } catch (e) {}
         send(res, r.status, null, r.text);
         return;
@@ -1525,7 +1533,8 @@ const server = http.createServer(async (req, res) => {
       const rec = VIDEO_TASKS.get(String(vm[1]));
       if (rec) {
         const headers = rec.key ? { Authorization: "Bearer " + rec.key } : {};
-        const r = await upstreamUrl(rec.base + "/videos/generations/" + encodeURIComponent(vm[1]), { method: "GET", headers }, 30000);
+        const vpath = (rec.path || "/videos/generations").replace(/\/+$/, "");
+        const r = await upstreamUrl(rec.base + vpath + "/" + encodeURIComponent(vm[1]), { method: "GET", headers }, 30000);
         send(res, r.status, null, r.text);
         return;
       }
@@ -1560,7 +1569,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/ai/models" && method === "GET") {
       send(res, 200, {
         ok: true,
-        models: AI_ROUTES.map((r) => ({ name: r.name, kind: r.kind, base: r.base, model: r.model, hasKey: !!r.key }))
+        models: AI_ROUTES.map((r) => ({ name: r.name, kind: r.kind, base: r.base, model: r.model, path: r.path || "", hasKey: !!r.key }))
       });
       return;
     }
@@ -1572,15 +1581,17 @@ const server = http.createServer(async (req, res) => {
       const name = String(b.name || b.model || "").trim();
       const base = String(b.base || "").trim().replace(/\/+$/, "");
       const model = String(b.model || "").trim();
+      let vpath = String(b.path || "").trim();
       if (["text", "image", "video", "vision"].indexOf(kind) < 0) { send(res, 400, { ok: false, error: "类型必须是 text/image/video/vision" }); return; }
       if (!name || !model) { send(res, 400, { ok: false, error: "名称和模型 ID 不能为空" }); return; }
       if (!/^https?:\/\//i.test(base)) { send(res, 400, { ok: false, error: "接口地址必须以 http:// 或 https:// 开头" }); return; }
+      if (vpath && !/^\/[A-Za-z0-9_\-\/]*$/.test(vpath)) { send(res, 400, { ok: false, error: "端点路径必须以 / 开头，只能含字母数字和 /-_" }); return; }
       const old = AI_ROUTES.find((r) => r.name === name);
-      const item = { name, kind, base, model, key: String(b.key || "").trim() || (old && old.key) || "" };
+      const item = { name, kind, base, model, path: vpath, key: String(b.key || "").trim() || (old && old.key) || "" };
       AI_ROUTES = AI_ROUTES.filter((r) => r.name !== name);
       AI_ROUTES.push(item);
       saveAiRoutes();
-      send(res, 200, { ok: true, model: { name: item.name, kind: item.kind, base: item.base, model: item.model, hasKey: !!item.key } });
+      send(res, 200, { ok: true, model: { name: item.name, kind: item.kind, base: item.base, model: item.model, path: item.path, hasKey: !!item.key } });
       return;
     }
 
