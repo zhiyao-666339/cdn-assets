@@ -262,17 +262,24 @@
     const byCat = {};
     store.words.forEach((w) => { (byCat[w.c] = byCat[w.c] || []).push(w.w); });
 
+    const localCount = r ? (r.localCount !== undefined ? r.localCount : (r.violations || []).filter((v) => !v.proofread).length) : 0;
+    const proofCount = r ? (r.violations || []).filter((v) => v.proofread).length : 0;
     const resultHtml = !r ? "" :
       '<div class="compliance ' + (r.passed ? "pass" : "fail") + '" style="margin-top:12px">' +
         '<div class="comp-head">' + icon(r.passed ? "shield" : "alert", 16) +
-          (r.passed ? "检测通过，可以发布" : "检测到 " + r.count + " 处违规，已强制拦截") + "</div>" +
-        '<div class="comp-desc">' + (r.passed ? "未命中词库中的任何风险词。" : "必须替换为安全版本后，才能复制 / 保存 / 发布。") + "</div>" +
+          (r.proofreading ? "本地检测完成，正在联网检查错别字与语病…" :
+            r.passed ? (r.proofreadError ? "本地合规检测通过，联网校对未完成" : "未命中当前风险词库，未发现明显文字错误") :
+            "发现 " + r.count + " 处需修改（平台风险 " + localCount + "，文字校对 " + proofCount + "）") + "</div>" +
+        '<div class="comp-desc">' + (r.passed ? "检测用于降低发布风险，不代表平台最终审核结果。" :
+          (localCount ? "平台风险项需处理后才能复制 / 保存 / 发布；" : "") + "一键修改只替换下列标记片段，不重写其他内容。") + "</div>" +
+        (r.proofreadError ? '<div class="ar-err">' + Core.escapeHtml(r.proofreadError) + "</div>" : "") +
+        (r.proofreadNote ? '<div class="comp-desc">' + Core.escapeHtml(r.proofreadNote) + "</div>" : "") +
         (r.violations || []).map((v) =>
-          '<div class="vio"><div class="vio-head"><span class="tag red">' + v.category + '</span><span class="vio-word">' + Core.escapeHtml(v.word) + "</span></div>" +
-          '<div class="vio-reason">' + v.reason + "</div>" +
+          '<div class="vio"><div class="vio-head"><span class="tag ' + (v.proofread ? "orange" : "red") + '">' + Core.escapeHtml(v.category) + '</span><span class="vio-word">' + Core.escapeHtml(v.word) + "</span></div>" +
+          '<div class="vio-reason">' + Core.escapeHtml(v.reason || "需要修改") + "</div>" +
           '<div class="vio-fix">建议替换为「' + Core.escapeHtml(v.suggestion) + "」</div></div>"
         ).join("") +
-        (!r.passed ? '<div class="btn-row" style="margin-top:12px"><button class="btn danger" onclick="App.checkFix()">一键替换为合规版本</button></div>' : "") +
+        (!r.passed && !r.proofreading ? '<div class="btn-row" style="margin-top:12px"><button class="btn danger" onclick="App.checkFix()">仅修改标记错处</button></div>' : "") +
       "</div>";
 
     const groups = Object.keys(byCat).map((c) =>
@@ -296,20 +303,24 @@
     ).join("");
 
     const live = ui.rules || {};
+    const updateStatus = live.updateStatus || {};
     const onlineHtml =
       '<div class="card auto-rule">' +
         '<div class="ar-head">' + icon("cloud", 15) +
           "<b>规则自动更新</b>" +
-          '<span class="tag ' + (live.version ? "green" : "gray") + '">' + (live.version ? "已联网" : "未连接") + "</span>" +
+          '<span class="tag ' + (ui.rulesOnline ? "green" : "gray") + '">' + (ui.rulesOnline ? "已联网" : "离线有效版") + "</span>" +
         "</div>" +
-        '<div class="ar-row"><span>在线版本</span><em>' + (live.version || store.rulesLiveVersion || "待同步") + "</em></div>" +
-        '<div class="ar-row"><span>官方最新日期</span><em>' + (store.rulesUpdatedAt || "—") + "</em></div>" +
-        '<div class="ar-row"><span>最近检查</span><em>' + (live.checkedAt || store.rulesCheckedAt || "—") + "</em></div>" +
+        '<div class="ar-row"><span>规则版本</span><em>' + Core.escapeHtml(live.version || store.rulesLiveVersion || "待同步") + "</em></div>" +
+        '<div class="ar-row"><span>全文 / 摘要</span><em>' + ((live.documents || []).length || 0) + " 份 / " + rules.length + " 条</em></div>" +
+        '<div class="ar-row"><span>分类词库</span><em>' + ((live.wordbook || {}).total || store.words.length) + " 条</em></div>" +
+        '<div class="ar-row"><span>官方最新日期</span><em>' + Core.escapeHtml(store.rulesUpdatedAt || "—") + "</em></div>" +
+        '<div class="ar-row"><span>最近检查</span><em>' + Core.escapeHtml(live.checkedAt || store.rulesCheckedAt || "—") + "</em></div>" +
         '<div class="ar-row"><span>检查频率</span><em>每天 00:00 自动</em></div>' +
+        (updateStatus.message ? '<div class="comp-desc">' + Core.escapeHtml(updateStatus.message) + "</div>" : "") +
         ((live.sources || []).length
           ? '<div class="ar-sources">' + live.sources.map((s) =>
-              '<div class="ar-src"><i class="dot ' + (s.ok ? "on" : "off") + '"></i><span>' + Core.escapeHtml(s.title) + "</span>" +
-              "<em>" + (s.updatedAt || "—") + "</em></div>").join("") + "</div>"
+              '<div class="ar-src"><i class="dot ' + (s.ok ? "on" : "off") + '"></i><span>' + Core.escapeHtml(s.title) + (s.retained ? "（保留旧版）" : "") + "</span>" +
+              "<em>" + Core.escapeHtml(s.updatedAt || "—") + "</em></div>").join("") + "</div>"
           : "") +
         (ui.rulesError ? '<div class="ar-err">' + Core.escapeHtml(ui.rulesError) + "</div>" : "") +
         '<button class="btn ghost small block" style="margin-top:10px" onclick="App.refreshRules(true)">' +
@@ -320,19 +331,19 @@
       '<div class="page">' +
         UI.head("合规检测", "依据微信官方规则 · 强制拦截", "", true) +
         '<div class="notice">' + icon("alert", 15) +
-          "<span>覆盖 AI 生成、自由创作、上传的全部内容。按微信官方规范与广告法词库严格检测，命中即拦截，不提供跳过入口。</span>" +
+          "<span>按微信官方规则与广告法词库检测平台风险，同时检查错别字和明显语病；仅修改确定错处。检测用于降低风险，不替代平台审核。</span>" +
         "</div>" +
         '<div class="section-title"><h2>检测依据</h2><span>' + rules.length + " 部规则</span></div>" +
         onlineHtml +
         '<div class="card rules-card">' + rulesHtml + "</div>" +
         '<div class="card" style="margin-top:12px">' +
           '<textarea class="textarea" rows="5" placeholder="把要发布的朋友圈文案粘贴到这里…" oninput="App.setCheckInput(this.value)">' + Core.escapeHtml(src) + "</textarea>" +
-          '<button class="btn primary block mt12" onclick="App.runCheck()">' + icon("shield", 16) + "开始深度检测</button>" +
+          '<button class="btn primary block mt12" ' + (ui.checking ? "disabled" : "") + ' onclick="App.runCheck()">' + icon("shield", 16) + (ui.checking ? "正在检测与校对…" : "开始合规检测与文字校对") + "</button>" +
         "</div>" +
         resultHtml +
         '<div class="section-title"><h2>风险词库</h2><span>' + store.words.length + " 条</span></div>" +
         '<div class="card">' + groups + "</div>" +
-        '<div class="hint">' + icon("bulb", 14) + "<span>词库依据微信官方规则与《广告法》持续更新，检测结果会同步归档到「合规检测」文件夹。</span></div>" +
+        '<div class="hint">' + icon("bulb", 14) + "<span>7份上传规则已全文收录；服务端每天检查官方来源并同步违禁词、敏感词、极限词和广告风险词。检测记录会归档到「合规检测」文件夹。</span></div>" +
       "</div>"
     );
   }

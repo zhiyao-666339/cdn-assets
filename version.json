@@ -1,20 +1,22 @@
 {
   "schema": 2,
-  "versionCode": 41,
-  "versionName": "1.17.8",
-  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.8.apk",
-  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.8.apk",
-  "size": 2753436,
-  "md5": "9985b739c7fb8e6944d07a877877b05f",
+  "versionCode": 42,
+  "versionName": "1.17.9",
+  "url": "https://zhiyao-666339.github.io/cdn-assets/PyqAssistant-v1.17.9.apk",
+  "mirror": "https://cdn.jsdelivr.net/gh/zhiyao-666339/cdn-assets@main/PyqAssistant-v1.17.9.apk",
+  "size": 2926660,
+  "md5": "36ac5edd1cd6535e5ab124074b1ef02c",
   "notes": [
-    "「我的」页新增「注销账号」入口，确认后永久清除个人资料、文案草稿、生成记录、图片视频素材、日记、AI 学习画像及云端备份，操作不可恢复",
-    "服务端新增 /auth/delete 接口，注销时精确清除该账号的全部数据（本地主文件 + 本地与飞书云盘历史备份），不影响其他用户",
-    "注销后客户端自动清空本地存储并返回登录页，旧登录令牌随即失效"
+    "全文收录7份微信官方规则，扩充为10条检测依据；个人账号规范更新至2026-10-15，并补充隐私指引官方版本日期",
+    "服务端每天00:00检查微信官方页面及站内规则链接，自动更新规则全文、摘要和违禁词、敏感词、极限词、广告风险词等分类词库；失败时保留最后有效版本",
+    "合规检测新增错别字与明显语病校对，只修改确定错误的位置，不重写其他内容；联网校对失败时本地合规检测仍可使用",
+    "配套服务端新增 /api/rules、/api/rules/refresh、/api/text/proofread 接口，需同步部署 server.js 与 rules_live.json"
   ],
-  "webBuild": 45,
-  "webName": "1.17.8",
+  "webBuild": 46,
+  "webName": "1.17.9",
   "webNotes": [
-    "「我的」页新增账号注销功能，清除全部个人资料且不可恢复",
-    "配套服务端 /auth/delete 接口已上线，注销即清除服务端与云端备份数据"
+    "7份微信官方规则全文入库，10条检测依据与223条初始分类风险词同步更新",
+    "支持每日官方规则检查、新规发现、失败保留旧版和App在线同步",
+    "新增错别字与语病最小白改，只替换标记错处，不改动其他内容"
   ]
 }

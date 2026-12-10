@@ -2147,28 +2147,81 @@
   function setLogsTab(v) { ui.logsTab = v; render(); }
   function setCheckInput(v) { ui.checkInput = v; }
 
-  function runCheck() {
-    ui.checkResult = Core.checkText(ui.checkInput || "");
+  async function requestProofread(text) {
+    const base = aiBaseOf();
+    if (!base) throw new Error("未配置自建服务器，已完成本地合规检测");
+    const c = aiCfg().text;
+    const auth = aiAuthOf(c);
+    const headers = { "Content-Type": "application/json" };
+    if (auth) headers.Authorization = "Bearer " + auth;
+    if (c.backend && c.key) headers["X-Pyq-Token"] = c.key;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 95000);
+    try {
+      const res = await fetch(base + "/api/text/proofread", {
+        method: "POST", headers, signal: ctrl.signal,
+        body: JSON.stringify({ text, model: String(c.model || "").trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !Array.isArray(data.corrections)) {
+        throw new Error(errMsg(data && data.error, "联网校对 HTTP " + res.status));
+      }
+      return data;
+    } finally { clearTimeout(timer); }
+  }
+
+  async function runCheck() {
+    if (ui.checking) return;
+    const original = ui.checkInput || "";
+    if (!original.trim()) { toast("请先输入要检测的文案"); return; }
+    ui.checking = true;
+    const local = Core.checkText(original);
+    ui.checkResult = Object.assign({}, local, { localPassed: local.passed, localCount: local.count, proofreading: true });
+    render();
+    let remote = null;
+    let proofreadError = "";
+    try { remote = await requestProofread(original); }
+    catch (e) { proofreadError = (e && e.message) || "联网校对不可用"; }
+    if (original !== (ui.checkInput || "")) { ui.checking = false; render(); return; }
+    const corrections = remote ? remote.corrections : [];
+    const violations = Core.mergeViolations(local.violations, corrections);
+    ui.checkResult = {
+      passed: violations.length === 0,
+      violations,
+      count: violations.length,
+      localPassed: local.passed,
+      localCount: local.count,
+      proofread: !!remote,
+      proofreadError,
+      proofreading: false,
+      rulesVersion: (remote && remote.rulesVersion) || store.rulesLiveVersion || ""
+    };
     const stamp = nowISO().replace("T", " ");
-    const detail = (ui.checkResult.violations || [])
-      .map((v) => v.category + "｜" + v.word + " → " + v.suggestion)
-      .join("\n");
+    const detail = violations.map((v) => v.category + "｜" + v.word + " → " + v.suggestion + "｜" + v.reason).join("\n");
     queueItem(
       "合规检测",
       todayKey() + "_检测记录_" + nowISO().slice(11).replace(":", "") + ".txt",
-      "检测时间：" + stamp + "\n检测结果：" + (ui.checkResult.passed ? "通过" : "拦截 " + ui.checkResult.count + " 处") +
-        "\n\n原文：\n" + (ui.checkInput || "") + "\n\n违规明细：\n" + (detail || "无")
+      "检测时间：" + stamp + "\n规则版本：" + (ui.checkResult.rulesVersion || "本地") +
+        "\n本地合规：" + (local.passed ? "未命中风险词" : "命中 " + local.count + " 处") +
+        "\n联网校对：" + (remote ? "完成" : "未完成（" + proofreadError + "）") +
+        "\n需修改：" + violations.length + " 处\n\n原文：\n" + original + "\n\n问题明细：\n" + (detail || "无")
     );
+    ui.checking = false;
     render();
-    toast(ui.checkResult.passed ? "检测通过" : "检测到 " + ui.checkResult.count + " 处违规");
+    toast(violations.length ? "发现 " + violations.length + " 处需修改" : remote ? "合规与文字校对完成" : "本地检测完成，联网校对未完成");
   }
 
   function checkFix() {
-    if (!ui.checkResult || ui.checkResult.passed) return;
-    ui.checkInput = Core.replaceText(ui.checkInput, ui.checkResult.violations);
-    ui.checkResult = Core.checkText(ui.checkInput);
+    if (!ui.checkResult || ui.checkResult.passed || ui.checkResult.proofreading) return;
+    const fixed = Core.replaceText(ui.checkInput, ui.checkResult.violations);
+    ui.checkInput = fixed;
+    const local = Core.checkText(fixed);
+    ui.checkResult = Object.assign({}, local, {
+      localPassed: local.passed, localCount: local.count, proofread: true,
+      proofreadNote: "已仅替换上次标记的错处，其他内容未改动"
+    });
     render();
-    toast("已替换为合规版本");
+    toast("已仅修改标记错处，其他内容未改动");
   }
 
   window.App = {
@@ -2451,45 +2504,39 @@
 
   /* ---------- 在线合规规则库（服务端每天 0 点联网抓取官方规则） ---------- */
   async function loadLiveRules(force) {
+    if (ui.rulesLoading) return;
     ui.rulesLoading = true;
     if (force && ui.page === "compliance") render();
     let changed = false;
     try {
-      // 独立 App：规则库随安装包内置，无需联网拉取
-      if (window.NativeApp && NativeApp.available()) {
-        const live = NativeApp.builtinRules();
-        if (!live || !live.version) throw new Error("内置规则库不可用");
-        ui.rules = live;
-        ui.rulesError = "";
-        changed = Core.applyLiveRules(live);
-        if (force) toast(changed ? "已应用内置规则库 " + live.version : "当前已是最新内置规则库（" + live.version + "）");
-        ui.rulesLoading = false;
-        if (ui.page === "compliance" || changed) render();
-        return;
-      }
+      // App 与网页端都优先同步生产规则；内置规则只作为离线兜底。
+      const configuredBase = window.Cloud && Cloud.serverBase ? Cloud.serverBase() : "";
+      const base = String(configuredBase || "").replace(/\/+$/, "");
       const res = force
-        ? await fetch("/api/rules/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-        : await fetch("/api/rules");
-      const live = await res.json();
-      if (!live || !live.version) throw new Error((live && live.error) || "规则接口不可用");
+        ? await fetch(base + "/api/rules/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+        : await fetch(base + "/api/rules");
+      const live = await res.json().catch(() => null);
+      if (!res.ok || !live || !live.version) throw new Error((live && live.error) || "规则接口 HTTP " + res.status);
       ui.rules = live;
+      ui.rulesOnline = true;
       ui.rulesError = "";
       changed = Core.applyLiveRules(live);
-      if (force) toast(changed ? "规则库已更新到 " + live.version : "规则库已是最新（" + live.version + "）");
-      if (changed && !force) toast("合规规则库已自动同步到 " + live.version);
-    } catch (e) {
-      // 无后端（file:// 直开单文件版）时降级使用内联规则库
-      const builtin = window.__BUILTIN_RULES__;
-      if (builtin && builtin.version && !force) {
-        ui.rules = builtin;
-        ui.rulesError = "";
-        changed = Core.applyLiveRules(builtin);
-        ui.rulesLoading = false;
-        if (ui.page === "compliance" || changed) render();
-        return;
+      const status = live.updateStatus || {};
+      if (force) {
+        toast(live.running ? "每日检查正在进行，已显示当前有效规则" : live.throttled ? "刚刚检查过，已显示当前有效规则" :
+          status.failedSources ? "检查完成，" + status.failedSources + " 个来源保留旧版" : changed ? "规则库已更新到 " + live.version : "规则与词库已是最新");
       }
-      ui.rulesError = (e && e.message) || "无法连接规则更新服务";
-      if (force) toast("规则更新失败：" + ui.rulesError);
+      if (changed && !force) toast("合规规则与词库已同步到 " + live.version);
+    } catch (e) {
+      const nativeBuiltin = window.NativeApp && NativeApp.available() && NativeApp.builtinRules ? NativeApp.builtinRules() : null;
+      const builtin = window.__BUILTIN_RULES__ || nativeBuiltin;
+      if (builtin && builtin.version) {
+        if (!ui.rules || !ui.rules.checkedAt || String(builtin.checkedAt || "") >= String(ui.rules.checkedAt || "")) ui.rules = builtin;
+        changed = Core.applyLiveRules(builtin);
+      }
+      ui.rulesOnline = false;
+      ui.rulesError = "联网检查失败，已保留最后有效规则：" + ((e && e.message) || "无法连接更新服务");
+      if (force) toast(ui.rulesError);
     }
     ui.rulesLoading = false;
     if (ui.page === "compliance" || changed) render();

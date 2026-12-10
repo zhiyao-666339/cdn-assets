@@ -261,6 +261,22 @@
     return out + src.slice(cursor);
   }
 
+  function mergeViolations(local, proofread) {
+    const kept = [];
+    function add(list) {
+      (list || []).slice().sort((a, b) => a.index - b.index || b.len - a.len).forEach((v) => {
+        if (!v || !Number.isInteger(v.index) || !v.len) return;
+        const end = v.index + v.len;
+        if (kept.some((x) => v.index < x.index + x.len && end > x.index)) return;
+        kept.push(v);
+      });
+    }
+    // 同一位置优先采用确定的本地规则命中，联网纠错补充其他位置。
+    add(local);
+    add(proofread);
+    return kept.sort((a, b) => a.index - b.index || b.len - a.len);
+  }
+
   function highlight(text, violations) {
     const src = escapeHtml(String(text || ""));
     if (!violations || !violations.length) return src;
@@ -1300,14 +1316,19 @@
   function applyLiveRules(live) {
     if (!live || !live.version) return false;
     if (live.version === store.rulesLiveVersion) return false;
-    if (live.rules && live.rules.length) store.rules = live.rules;
-    let added = 0;
-    (live.newWords || []).forEach((nw) => {
-      if (!nw || !nw.w) return;
-      if (store.words.some((x) => x.w === nw.w)) return;
-      store.words.push({ w: nw.w, c: nw.c || "虚假宣传", s: nw.s || "更稳妥的表述", auto: true });
-      added++;
-    });
+    // 离线内置包或缓存中的旧版本不能覆盖已经同步过的新规则。
+    if (live.checkedAt && store.rulesCheckedAt && String(live.checkedAt) < String(store.rulesCheckedAt)) return false;
+    if (live.rules && live.rules.length) store.rules = clone(live.rules);
+    const before = new Set((store.words || []).map((w) => w.w));
+    if (Array.isArray(live.words) && live.words.length) {
+      store.words = clone(live.words);
+    } else {
+      (live.newWords || []).forEach((nw) => {
+        if (!nw || !nw.w || store.words.some((x) => x.w === nw.w)) return;
+        store.words.push({ w: nw.w, c: nw.c || "虚假宣传", s: nw.s || "更稳妥的表述", auto: true });
+      });
+    }
+    const added = (store.words || []).filter((w) => !before.has(w.w)).length;
     store.rulesLiveVersion = live.version;
     store.rulesCheckedAt = live.checkedAt || nowISO();
     store.rulesUpdatedAt = (live.sources || []).reduce((acc, s) => (s.updatedAt > acc ? s.updatedAt : acc), "");
@@ -1317,7 +1338,7 @@
   }
 
   window.Core = {
-    store, ui, save, checkText, replaceText, highlight, foldInfo,
+    store, ui, save, checkText, replaceText, mergeViolations, highlight, foldInfo,
     checkImage, checkVideo, moderateMedia,
     generate, polish, applyStyles, escapeHtml, nowISO, todayKey, now, syncServerTime,
     timeAgo, typeById, topicById, slotById, uid, DEFAULTS, SIZE_LABEL, SHORT_MAX, applyLiveRules,
