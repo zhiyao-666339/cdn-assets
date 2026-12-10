@@ -701,6 +701,25 @@ function routeVideoPath(r) {
   if (p.charAt(0) !== "/") p = "/" + p;
   return p.replace(/\/+$/, "");
 }
+// 归一化视频查询返回：兼容 wetok 等非标准格式，让旧版 App 前端能正确解析
+// - 状态 completed -> success（前端识别 success/succeed）
+// - 视频地址 metadata.url -> 顶层 video_url 与 data.video_url
+function normalizeVideoResp(text) {
+  try {
+    const d = JSON.parse(text);
+    if (d && typeof d === "object") {
+      if (d.status === "completed") d.status = "success";
+      const metaUrl = (d.metadata && d.metadata.url) || d.url || "";
+      if (metaUrl) {
+        d.video_url = metaUrl;
+        if (typeof d.data !== "object" || d.data === null) d.data = {};
+        d.data.video_url = metaUrl;
+      }
+      return JSON.stringify(d);
+    }
+  } catch (e) {}
+  return text;
+}
 
 
 /* ------------------------------------------------------------------ */
@@ -1539,7 +1558,7 @@ const server = http.createServer(async (req, res) => {
         const headers = rec.key ? { Authorization: "Bearer " + rec.key } : {};
         const vpath = (rec.path || "/videos/generations").replace(/\/+$/, "");
         const r = await upstreamUrl(rec.base + vpath + "/" + encodeURIComponent(vm[1]), { method: "GET", headers }, 30000);
-        send(res, r.status, null, r.text);
+        send(res, r.status, null, normalizeVideoResp(r.text));
         return;
       }
       const r = await upstream("/async-result/" + encodeURIComponent(vm[1]), { method: "GET" }, 30000);
